@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import { Plus, Search, Wrench, ArrowUpRight, LayoutGrid, Table } from '@lucide/vue'
 import { authError } from '~/composables/useAuthApi'
 import { estadosOrden, fechaOrden, type EstadoOrden, type OrdenApi, type PaginaOrdenes } from '~/utils/ordenApi'
@@ -11,32 +12,34 @@ const { authorization, user } = useAuthApi()
 const { statusClass } = useHelpers()
 const { today } = useWorkshopDay()
 const mecanico = computed(() => user.value?.rol === 'MECANICO')
-const search = ref('')
+const search = navigationRef('components/ordenes/PanelApi.vue:search', () => '')
 const consulta = useDebouncedValue(search)
 const route = useRoute()
 const estadoInicial = Object.entries(estadosOrden).find(([key, label]) => route.query.estado === key || route.query.estado === label)?.[0]
-const estado = ref<EstadoOrden | ''>((estadoInicial as EstadoOrden) || 'EN_PROCESO')
-const pagina = ref(0)
+const estado = navigationRef<EstadoOrden | ''>('components/ordenes/PanelApi.vue:estado', () => (estadoInicial as EstadoOrden) || 'EN_PROCESO')
+const pagina = navigationRef('components/ordenes/PanelApi.vue:pagina', () => 0)
+if (estadoInicial && estadoInicial !== estado.value) {
+  estado.value = estadoInicial as EstadoOrden
+  pagina.value = 0
+}
 const revision = ref(0)
-const ordenes = ref<OrdenApi[]>([])
-const total = ref(0)
-const paginas = ref(0)
+const ordenes = navigationRef<OrdenApi[]>('components/ordenes/PanelApi.vue:ordenes', () => [])
+const total = navigationRef('components/ordenes/PanelApi.vue:total', () => 0)
+const paginas = navigationRef('components/ordenes/PanelApi.vue:paginas', () => 0)
 const cargando = ref(false)
 const error = ref('')
 const creando = ref(false)
 const editando = ref<OrdenApi | null>(null)
 const seleccionada = ref<number | null>(null)
 const viewMode = useListView('ordenes', 'cards', ['table', 'cards'] as const)
-const monthlyCounts = ref<{ total: number; services: number; timing: number; other: number } | null>(null)
-const activeStatusCounts = ref<Record<string, number>>({})
+const monthlyCounts = navigationRef<{ total: number; services: number; timing: number; other: number } | null>('components/ordenes/PanelApi.vue:monthlyCounts', () => null)
+const activeStatusCounts = navigationRef<Record<string, number>>('components/ordenes/PanelApi.vue:activeStatusCounts', () => ({}))
 const errorResumen = ref('')
 
 watch([authorization, () => today.value.slice(0, 7), revision], async ([headers, mes], _, onCleanup) => {
   const controller = new AbortController()
   const { signal } = controller
   onCleanup(() => controller.abort())
-  monthlyCounts.value = null
-  activeStatusCounts.value = {}
   errorResumen.value = ''
   if (!headers) return
   const [year, month] = mes.split('-').map(Number)
@@ -53,7 +56,7 @@ watch([authorization, () => today.value.slice(0, 7), revision], async ([headers,
     })(),
     (async () => {
       const counts = await Promise.all(['PENDIENTE_INGRESO', 'EN_ESPERA', 'EN_PROCESO'].map(async estado => {
-        const page = await $fetch<PaginaOrdenes<OrdenApi>>('/api/ordenes-trabajo', { headers, signal, query: { estado, pagina: 0, tamano: 1 } })
+        const page = await apiRequest<PaginaOrdenes<OrdenApi>>('/api/ordenes-trabajo', { headers, signal, query: { estado, pagina: 0, tamano: 1 } })
         return [estado, page.totalElementos] as const
       }))
       if (!signal.aborted) activeStatusCounts.value = Object.fromEntries(counts)
@@ -67,14 +70,11 @@ watch([authorization, consulta, estado, pagina, revision], async (_, __, onClean
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   const headers = authorization.value
-  ordenes.value = []
-  total.value = 0
-  paginas.value = 0
   error.value = ''
   cargando.value = !!headers
   if (!headers) return
   try {
-    const result = await $fetch<PaginaOrdenes<OrdenApi>>('/api/ordenes-trabajo', {
+    const result = await apiRequest<PaginaOrdenes<OrdenApi>>('/api/ordenes-trabajo', {
       headers, signal: controller.signal,
       query: { q: consulta.value.trim().slice(0, 250), estado: estado.value || undefined, pagina: pagina.value, tamano: 20 },
     })
@@ -149,7 +149,7 @@ function editar(orden: OrdenApi) {
       </div>
     </div>
     <p v-if="error" role="alert">{{ error }} <button class="button small" @click="revision++">Reintentar</button></p>
-    <p v-else-if="cargando" role="status">Cargando órdenes…</p>
+    <p v-else-if="cargando && !ordenes.length" role="status">Cargando órdenes…</p>
     <template v-else>
       <div v-if="viewMode === 'cards'" class="orders-grid order-grid">
         <button v-for="o in ordenes" :key="o.id" type="button" class="order-card" @click="seleccionada = o.id">

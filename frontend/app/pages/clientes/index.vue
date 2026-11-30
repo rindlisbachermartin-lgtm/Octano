@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import type { VatCondition } from '~/types'
 import {
   Plus,
@@ -29,10 +30,10 @@ interface CondicionIva {
 const { notify } = useWorkshopToast()
 const auth = useAuthApi()
 
-const clientes = ref<Client[]>([])
-const condiciones = ref<CondicionIva[]>([])
-const pagina = ref(0)
-const totalPaginas = ref(0)
+const clientes = navigationRef<Client[]>('pages/clientes/index.vue:clientes', () => [])
+const condiciones = navigationRef<CondicionIva[]>('pages/clientes/index.vue:condiciones', () => [])
+const pagina = navigationRef('pages/clientes/index.vue:pagina', () => 0)
+const totalPaginas = navigationRef('pages/clientes/index.vue:totalPaginas', () => 0)
 const cargando = ref(false)
 const guardando = ref(false)
 const errorLista = ref('')
@@ -40,8 +41,8 @@ const errorOperacion = ref('')
 let consulta = 0
 const vatOptions = computed(() => condiciones.value.map(c => c.nombre))
 
-const search = ref('')
-const mostrarArchivados = ref(false)
+const search = navigationRef('pages/clientes/index.vue:search', () => '')
+const mostrarArchivados = navigationRef('pages/clientes/index.vue:mostrarArchivados', () => false)
 const debouncedSearch = useDebouncedValue(search)
 const viewMode = useListView('clientes', 'table', ['table', 'cards'] as const)
 const formModalOpen = ref(false)
@@ -79,8 +80,8 @@ async function cargarClientes(destino = 0) {
   errorLista.value = ''
   try {
     const [catalogo, listado] = await Promise.all([
-      condiciones.value.length ? Promise.resolve(condiciones.value) : $fetch<CondicionIva[]>('/api/condiciones-iva'),
-      $fetch<{ contenido: ClienteApi[]; pagina: number; totalPaginas: number }>('/api/clientes', {
+      condiciones.value.length ? Promise.resolve(condiciones.value) : apiRequest<CondicionIva[]>('/api/condiciones-iva'),
+      apiRequest<{ contenido: ClienteApi[]; pagina: number; totalPaginas: number }>('/api/clientes', {
         headers, query: { q, activo: !mostrarArchivados.value, pagina: destino },
       }),
     ])
@@ -100,7 +101,7 @@ async function cargarClientes(destino = 0) {
   }
 }
 
-onMounted(() => cargarClientes())
+onMounted(() => cargarClientes(pagina.value))
 watch([debouncedSearch, mostrarArchivados], () => cargarClientes())
 onBeforeUnmount(() => { consulta++ })
 
@@ -132,7 +133,7 @@ async function handleSave(clientData: Partial<Client>) {
   guardando.value = true
   errorOperacion.value = ''
   try {
-    await $fetch(id ? `/api/clientes/${id}` : '/api/clientes', {
+    await apiRequest(id ? `/api/clientes/${id}` : '/api/clientes', {
       method: id ? 'PUT' : 'POST',
       headers,
       body: {
@@ -165,7 +166,7 @@ async function cambiarEstado(c: Client) {
   guardando.value = true
   errorOperacion.value = ''
   try {
-    await $fetch(`/api/clientes/${c.id}/estado`, { method: 'PATCH', headers, body: { activo } })
+    await apiRequest(`/api/clientes/${c.id}/estado`, { method: 'PATCH', headers, body: { activo } })
     detailModalOpen.value = false
     notify(mensaje)
     await cargarClientes(pagina.value)
@@ -233,7 +234,7 @@ async function cambiarEstado(c: Client) {
     </div>
 
     <!-- VISTA 1: TABLA (TABLE) -->
-    <p v-if="cargando" class="muted" role="status">Cargando clientes…</p>
+    <p v-if="cargando && !clientes.length" class="muted" role="status">Cargando clientes…</p>
     <div v-else-if="errorLista" class="empty-state">
       <p role="alert">{{ errorLista }}</p>
       <button class="button" @click="cargarClientes()">Reintentar</button>

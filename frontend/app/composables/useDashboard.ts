@@ -1,3 +1,4 @@
+import { navigationRef, invalidateNavigationCache, apiRequest } from '~/utils/navigationCache'
 import { authError } from '~/composables/useAuthApi'
 import { useCambioDashboard } from '~/composables/useDashboardCambios'
 import type { OrdenApi, PaginaOrdenes } from '~/utils/ordenApi'
@@ -22,52 +23,49 @@ export function useDashboard() {
   const { authorization, puedeAdministrar } = useAuthApi()
   const { today, label } = useWorkshopDay()
   const cambioDashboard = useCambioDashboard()
-  const ordenes = ref<OrdenesDashboard | null>(null)
-  const turnos = ref<TurnosDashboard | null>(null)
-  const stock = ref<PaginaRepuestos<RepuestoApi> | null>(null)
-  const resumen = ref<ResumenDashboard | null>(null)
+  const ordenes = navigationRef<OrdenesDashboard | null>('composables/useDashboard.ts:ordenes', () => null)
+  const turnos = navigationRef<TurnosDashboard | null>('composables/useDashboard.ts:turnos', () => null)
+  const stock = navigationRef<PaginaRepuestos<RepuestoApi> | null>('composables/useDashboard.ts:stock', () => null)
+  const resumen = navigationRef<ResumenDashboard | null>('composables/useDashboard.ts:resumen', () => null)
   const errores = reactive({ ordenes: '', turnos: '', stock: '', resumen: '' })
   const cargando = ref(false)
   const revision = ref(0)
-  const actualizado = ref<Date | null>(null)
-  const recargar = () => { revision.value++ }
+  const actualizado = navigationRef<Date | null>('composables/useDashboard.ts:actualizado', () => null)
+  const recargar = () => { invalidateNavigationCache(); revision.value++ }
 
   watch([authorization, puedeAdministrar, today, revision, cambioDashboard], async ([headers, admin, hoy], _, onCleanup) => {
     const controller = new AbortController()
     const { signal } = controller
     onCleanup(() => controller.abort())
-    ordenes.value = null
-    turnos.value = null
-    stock.value = null
-    resumen.value = null
-    actualizado.value = null
     Object.keys(errores).forEach(key => { errores[key as keyof typeof errores] = '' })
     cargando.value = !!headers
     if (!headers) return
     const options = { headers, signal }
     const consultas: [keyof typeof errores, () => Promise<void>][] = [
       ['ordenes', async () => {
-        const [proceso, espera, ingreso] = await Promise.all(
-          ['EN_PROCESO', 'EN_ESPERA', 'PENDIENTE_INGRESO'].map(estado =>
-            $fetch<PaginaOrdenes<OrdenApi>>('/api/ordenes-trabajo', { ...options, query: { estado, pagina: 0, tamano: estado === 'PENDIENTE_INGRESO' ? 1 : 5 } })),
-        )
+        const consultar = (estado: string) => apiRequest<PaginaOrdenes<OrdenApi>>('/api/ordenes-trabajo', {
+          ...options, query: { estado, pagina: 0, tamano: estado === 'PENDIENTE_INGRESO' ? 1 : 5 },
+        })
+        const [proceso, espera, ingreso] = await Promise.all([
+          consultar('EN_PROCESO'), consultar('EN_ESPERA'), consultar('PENDIENTE_INGRESO'),
+        ])
         if (!signal.aborted) ordenes.value = { proceso, espera, porIngresar: ingreso.totalElementos }
       }],
       ['turnos', async () => {
         const paginas = await Promise.all(['PROGRAMADO', 'CONFIRMADO'].map(estado =>
-          $fetch<{ contenido: TurnoApi[]; totalElementos: number }>('/api/turnos', { ...options, query: { desde: hoy, hasta: hoy, estado, pagina: 0, tamano: 3 } })))
+          apiRequest<{ contenido: TurnoApi[]; totalElementos: number }>('/api/turnos', { ...options, query: { desde: hoy, hasta: hoy, estado, pagina: 0, tamano: 3 } })))
         if (!signal.aborted) turnos.value = {
           total: paginas.reduce((sum, page) => sum + page.totalElementos, 0),
           contenido: paginas.flatMap(page => page.contenido).sort((a, b) => a.horaInicio.localeCompare(b.horaInicio) || a.id - b.id).slice(0, 3),
         }
       }],
       ['stock', async () => {
-        const result = await $fetch<PaginaRepuestos<RepuestoApi>>('/api/repuestos', { ...options, query: { activo: true, stockBajo: true, pagina: 0, tamano: 3 } })
+        const result = await apiRequest<PaginaRepuestos<RepuestoApi>>('/api/repuestos', { ...options, query: { activo: true, stockBajo: true, pagina: 0, tamano: 3 } })
         if (!signal.aborted) stock.value = result
       }],
     ]
     if (admin) consultas.push(['resumen', async () => {
-      const result = await $fetch<ResumenDashboard>('/api/reportes/resumen', { ...options, query: { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy } })
+      const result = await apiRequest<ResumenDashboard>('/api/reportes/resumen', { ...options, query: { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy } })
       if (!signal.aborted) resumen.value = result
     }])
     await Promise.all(consultas.map(async ([key, consultar]) => {

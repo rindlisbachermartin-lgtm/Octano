@@ -1,3 +1,4 @@
+import { apiRequest } from '~/utils/navigationCache'
 export type EstadoComprobante = 'BORRADOR' | 'EMITIDO' | 'PAGADO_PARCIAL' | 'COBRADO'
 
 export type MedioPago = 'EFECTIVO' | 'TRANSFERENCIA' | 'TARJETA_DEBITO' | 'TARJETA_CREDITO' | 'MERCADO_PAGO'
@@ -148,7 +149,7 @@ export async function todasLasPaginas<T>(ruta: string, headers: Record<string, s
   let pagina = 0
   let totalPaginas = 1
   do {
-    const resultado = await $fetch<PaginaApi<T>>(ruta, { headers, query: { ...query, pagina, tamano: 100 } })
+    const resultado = await apiRequest<PaginaApi<T>>(ruta, { headers, query: { ...query, pagina, tamano: 100 } })
     contenido.push(...resultado.contenido)
     totalPaginas = resultado.totalPaginas
     pagina++

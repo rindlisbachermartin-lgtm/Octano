@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import {
   Plus,
   Search,
@@ -17,9 +18,9 @@ const { notify } = useWorkshopToast()
 const auth = useAuthApi()
 
 const puedeEditar = computed(() => auth.puedeAdministrar.value)
-const catalogo = useCatalogoVehiculos()
+const catalogo = useCatalogoVehiculos('inventario')
 const { marcaId, modeloId, versionId, marcas, modelos, versiones } = catalogo
-const listado = ref<PaginaRepuestos<RepuestoApi>>()
+const listado = navigationRef<PaginaRepuestos<RepuestoApi> | undefined>('pages/inventario/index.vue:listado', () => undefined)
 const cargando = ref(false)
 const errorLista = ref('')
 const errorEstado = ref('')
@@ -27,9 +28,10 @@ const guardandoEstado = ref(false)
 const movimientoPart = ref<Part | null>(null)
 let consulta: AbortController | undefined
 
-const search = ref('')
+const search = navigationRef('pages/inventario/index.vue:search', () => '')
 const debouncedSearch = useDebouncedValue(search)
-const lowStockOnly = ref(useRoute().query.stockBajo === '1')
+const lowStockOnly = navigationRef('pages/inventario/index.vue:lowStockOnly', () => false)
+if (useRoute().query.stockBajo === '1') lowStockOnly.value = true
 const viewMode = useListView('inventario', 'table', ['table', 'cards'] as const)
 const formModalOpen = ref(false)
 const editingPart = ref<Part | null>(null)
@@ -55,7 +57,7 @@ async function deletePart() {
   guardandoEstado.value = true
   errorEstado.value = ''
   try {
-    await $fetch(`/api/repuestos/${part.id}/estado`, { method: 'PATCH', headers, body: { activo: !!part.archived } })
+    await apiRequest(`/api/repuestos/${part.id}/estado`, { method: 'PATCH', headers, body: { activo: !!part.archived } })
   } catch (err) {
     errorEstado.value = authError(err, 'No pudimos cambiar el estado del repuesto.')
     return
@@ -75,7 +77,7 @@ function pedirCambioEstado(part: Part) {
   deletingPart.value = part
 }
 
-const archivados = ref(false)
+const archivados = navigationRef('pages/inventario/index.vue:archivados', () => false)
 
 async function cargarRepuestos(pagina = 0) {
   const headers = auth.authorization.value
@@ -86,7 +88,7 @@ async function cargarRepuestos(pagina = 0) {
   cargando.value = true
   errorLista.value = ''
   try {
-    const resultado = await $fetch<PaginaRepuestos<RepuestoApi>>('/api/repuestos', {
+    const resultado = await apiRequest<PaginaRepuestos<RepuestoApi>>('/api/repuestos', {
       headers, signal: actual.signal,
       query: { q: debouncedSearch.value.trim(), activo: !archivados.value, stockBajo: lowStockOnly.value || undefined,
         marcaId: marcaId.value || undefined, modeloId: modeloId.value || undefined, versionId: versionId.value || undefined, pagina },
@@ -106,11 +108,11 @@ async function cargarRepuestos(pagina = 0) {
 
 watch(auth.authorization, (headers) => {
   consulta?.abort()
-  listado.value = undefined
+  if (!headers) listado.value = undefined
   errorLista.value = ''
   if (!headers) return
   void catalogo.abrir()
-  void cargarRepuestos()
+  void cargarRepuestos(listado.value?.pagina)
 }, { immediate: true })
 watch([debouncedSearch, lowStockOnly, marcaId, modeloId, versionId, archivados], () => cargarRepuestos())
 onBeforeUnmount(() => consulta?.abort())
@@ -223,7 +225,7 @@ function handleCreated(p: Part) {
     </div>
 
     <!-- VISTA 1: TABLA (TABLE) -->
-    <p v-if="cargando" role="status">Cargando repuestos…</p>
+    <p v-if="cargando && !listado" role="status">Cargando repuestos…</p>
     <p v-else-if="errorLista" role="alert">{{ errorLista }} <button type="button" class="button" @click="cargarRepuestos()">Reintentar</button></p>
     <section v-else-if="viewMode === 'table' && filteredParts.length" class="panel table-scroll">
       <table>

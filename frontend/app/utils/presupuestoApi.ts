@@ -1,3 +1,4 @@
+import { apiRequest } from '~/utils/navigationCache'
 import type { Budget, Client, Vehicle } from '~/types'
 import { vehicleLabel } from './vehicleDisplay'
 
@@ -105,7 +106,7 @@ export async function paginasPresupuestos<T>(ruta: string, headers: Record<strin
   let pagina = 0
   let totalPaginas: number
   do {
-    const resultado = await $fetch<{ contenido: T[]; totalPaginas: number }>(ruta, {
+    const resultado = await apiRequest<{ contenido: T[]; totalPaginas: number }>(ruta, {
       headers, signal, query: { ...query, pagina, tamano: 100 },
     })
     contenido.push(...resultado.contenido)

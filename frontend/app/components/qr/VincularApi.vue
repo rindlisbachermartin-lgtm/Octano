@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { X, Search } from '@lucide/vue'
 import { authError } from '~/composables/useAuthApi'
@@ -35,7 +36,7 @@ watch(authorization, async (headers, _, onCleanup) => {
     let pagina = 0
     let totalPaginas: number
     do {
-      const result = await $fetch<PaginaQr<CodigoQrApi>>('/api/codigos-qr', { headers, signal: controller.signal, query: { estado: 'DISPONIBLE', pagina, tamano: 100 } })
+      const result = await apiRequest<PaginaQr<CodigoQrApi>>('/api/codigos-qr', { headers, signal: controller.signal, query: { estado: 'DISPONIBLE', pagina, tamano: 100 } })
       etiquetas.push(...result.contenido)
       totalPaginas = result.totalPaginas
       pagina++
@@ -51,7 +52,7 @@ watch(authorization, async (headers, _, onCleanup) => {
   if (!headers || !props.vehiculoId) return
   cargando.value = true
   try {
-    const result = await $fetch<VehiculoApi>(`/api/vehiculos/${props.vehiculoId}`, { headers, signal: controller.signal })
+    const result = await apiRequest<VehiculoApi>(`/api/vehiculos/${props.vehiculoId}`, { headers, signal: controller.signal })
     if (!controller.signal.aborted) vehiculo.value = result
   } catch (err) { if (!controller.signal.aborted) error.value = authError(err, 'No se pudo cargar el vehículo.') }
   finally { if (!controller.signal.aborted) cargando.value = false }
@@ -67,7 +68,7 @@ watch([authorization, consulta, paginaVehiculos], async ([headers, q], _, onClea
   if (!headers || !q.trim() || props.vehiculoId) return
   cargando.value = true
   try {
-    const result = await $fetch<PaginaQr<VehiculoApi>>('/api/vehiculos', { headers, signal: controller.signal, query: { activo: true, q: q.trim(), pagina: paginaVehiculos.value, tamano: 20 } })
+    const result = await apiRequest<PaginaQr<VehiculoApi>>('/api/vehiculos', { headers, signal: controller.signal, query: { activo: true, q: q.trim(), pagina: paginaVehiculos.value, tamano: 20 } })
     if (!controller.signal.aborted) { vehiculos.value = result.contenido; paginasVehiculos.value = result.totalPaginas }
   } catch (err) { if (!controller.signal.aborted) errorBusqueda.value = authError(err, 'No se pudieron buscar vehículos.') }
   finally { if (!controller.signal.aborted) cargando.value = false }
@@ -81,7 +82,7 @@ async function guardar() {
   try { valor = normalizarCodigoQr(codigo.value) } catch (err) { error.value = (err as Error).message; return }
   guardando.value = true
   try {
-    await $fetch(`/api/codigos-qr/${valor}/vehiculo`, { method: 'PUT', headers, body: { vehiculoId: vehiculo.value.id } })
+    await apiRequest(`/api/codigos-qr/${valor}/vehiculo`, { method: 'PUT', headers, body: { vehiculoId: vehiculo.value.id } })
     if (vigente && authorization.value === headers) emit('saved')
   } catch (err) { error.value = authError(err, 'No se pudo vincular la etiqueta. La selección se conserva.') }
   finally { guardando.value = false }

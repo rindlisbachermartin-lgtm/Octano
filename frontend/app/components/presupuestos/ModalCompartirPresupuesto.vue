@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import type { Budget } from '~/types'
 import { vehicleVersion } from '~/utils/vehicleDisplay'
 import { Download, X, MessageCircle, Printer } from '@lucide/vue'
@@ -31,7 +32,7 @@ const workshopName = computed(() => workshop.value?.nombre || auth.workshopName?
 watch(() => props.open, async (isOpen) => {
   if (!isOpen || workshop.value?.nombre || !auth.authorization.value || !auth.user.value?.tallerId) return
   try {
-    tallerCargado.value = await $fetch<TallerPresupuesto>(`/api/talleres/${auth.user.value.tallerId}`, { headers: auth.authorization.value })
+    tallerCargado.value = await apiRequest<TallerPresupuesto>(`/api/talleres/${auth.user.value.tallerId}`, { headers: auth.authorization.value })
   } catch { /* Conserva el nombre de la sesión si no se puede cargar el taller. */ }
 }, { immediate: true })
 const workshopAddress = computed(() => workshop.value

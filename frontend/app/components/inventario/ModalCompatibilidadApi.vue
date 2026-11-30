@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { Plus, Trash2, X } from '@lucide/vue'
 import type { Part } from '~/types'
@@ -28,7 +29,7 @@ async function cargar() {
   errorLista.value = ''
   cargando.value = true
   try {
-    filas.value = await $fetch<Compatibilidad[]>(recurso, { headers })
+    filas.value = await apiRequest<Compatibilidad[]>(recurso, { headers })
   } catch (err) {
     errorLista.value = authError(err, 'No pudimos cargar las compatibilidades.')
   } finally {
@@ -43,13 +44,13 @@ async function guardar(id?: number) {
   error.value = ''
   try {
     if (id === undefined) {
-      const fila = await $fetch<Compatibilidad>(recurso, {
+      const fila = await apiRequest<Compatibilidad>(recurso, {
         method: 'POST', headers, body: { modeloId: modeloId.value, versionId: versionId.value || null },
       })
       filas.value = [...filas.value, fila]
       versionId.value = ''
     } else {
-      await $fetch(`${recurso}/${id}`, { method: 'DELETE', headers })
+      await apiRequest(`${recurso}/${id}`, { method: 'DELETE', headers })
       filas.value = filas.value.filter(fila => fila.id !== id)
     }
     emit('updated')

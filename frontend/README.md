@@ -24,6 +24,7 @@ La compilación se comprueba con `npm run build`. Las pruebas unitarias del fron
 npm test
 npm run test:watch
 npm run test:coverage
+npm run test:performance
 ```
 
 Jest ejecuta `tests/unit/**/*.test.js`. Los tests de `tests/otros/` se ejecutan con Node. Las pruebas de la antigua base local fueron retiradas; los fixtures que necesitan las pruebas API se mantienen únicamente dentro de `tests/`.
@@ -61,6 +62,14 @@ Si la respuesta del resumen omite `ingresosPorConcepto` o lo devuelve nulo, el d
 Con una cuenta real, Códigos QR está conectado a la API: genera lotes de 16 etiquetas, prepara el PDF, registra impresiones y permite vincular o desvincular vehículos. Desde Vehículos también se puede asignar o reemplazar un QR. La ficha `/qr/{codigo}` consulta datos públicos del servidor sin iniciar sesión y funciona entre dispositivos cuando `PUBLIC_FRONTEND_URL` está configurada con una dirección accesible. Recepción tiene acceso de consulta. Ver [el recorrido de QR y sus pruebas](../docs/codigos-qr.md).
 
 El almacenamiento local se limita a preferencias de tema y vista; la sesión API utiliza `sessionStorage`. Los datos de prueba viven exclusivamente en `tests/`.
+
+### Navegación y datos en memoria
+
+Los apartados conservan sus listados, filtros y paginación al salir y volver durante la misma sesión. `navigationCache.ts` reutiliza durante 60 segundos las respuestas JSON de listados autenticados y catálogos, con un máximo de 100 respuestas. La clave incluye autorización, ruta y parámetros; consultas simultáneas equivalentes comparten una petición, con cancelación independiente por pantalla. Al vencer el minuto, la siguiente visita consulta la API mientras conserva los datos visibles; si falla, muestra el error y permite reintentar, sin sustituirlo por una respuesta de caché vencida.
+
+Todas las escrituras de los módulos pasan por `apiRequest` e invalidan las respuestas antes y después de ejecutarse, incluso si fallan. Una lectura que termina después de una escritura se repite para no reutilizar datos anteriores. Login, cierre y vencimiento de sesión limpian filtros y resultados; los rechazos 401/403 también los limpian. No se conserva esta memoria en disco ni se comparte entre peticiones SSR. Health, identidad, consultas públicas, fotos y detalles (incluidos los usados para editar) siempre llegan al servidor. El dashboard conserva su recarga al recuperar el foco; F5 descarta toda la memoria. No se mantienen componentes ocultos, formularios ni URLs de fotos vivos entre apartados.
+
+Pruebas: `npm test -- --runTestsByPath tests/unit/navigationCache.test.js tests/unit/navigationSsr.test.js tests/unit/navigationPerformance.test.js`. `npm run test:performance` monta las pantallas reales de Clientes y Vehículos veinte veces alternadas, compara con descartar la memoria entre visitas, y genera `frontend/tmp/navigation-performance.json`. Usa fixtures y una latencia simulada de 20 ms: mide peticiones, bytes JSON y mediana de renderizado/carga; no representa tiempos de Render, Neon ni una prueba de carga concurrente del servidor. En ese recorrido, las peticiones pasan de 30 a 3 (90% menos); los tiempos dependen del equipo. Las aserciones de rendimiento verifican peticiones y tráfico, evitando límites de tiempo frágiles.
 
 ## Diseño
 

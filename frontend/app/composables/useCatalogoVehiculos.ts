@@ -1,14 +1,15 @@
+import { apiRequest, navigationRef } from '~/utils/navigationCache'
 interface OpcionCatalogo {
   id: number
   nombre: string
   padreId: number | null
 }
 
-export function useCatalogoVehiculos() {
+export function useCatalogoVehiculos(navigationKey?: string) {
   const auth = useAuthApi()
-  const marcaId = ref<number | ''>('')
-  const modeloId = ref<number | ''>('')
-  const versionId = ref<number | ''>('')
+  const marcaId = navigationKey ? navigationRef<number | ''>(`${navigationKey}:marca`, () => '') : ref<number | ''>('')
+  const modeloId = navigationKey ? navigationRef<number | ''>(`${navigationKey}:modelo`, () => '') : ref<number | ''>('')
+  const versionId = navigationKey ? navigationRef<number | ''>(`${navigationKey}:version`, () => '') : ref<number | ''>('')
   const marcas = ref<OpcionCatalogo[]>([])
   const modelos = ref<OpcionCatalogo[]>([])
   const versiones = ref<OpcionCatalogo[]>([])
@@ -44,7 +45,7 @@ export function useCatalogoVehiculos() {
     cargando[nivel] = true
     const query = nivel === 'modelos' ? { marcaId: padre } : nivel === 'versiones' ? { modeloId: padre } : undefined
     try {
-      const respuesta = await $fetch<OpcionCatalogo[]>(`/api/catalogo/${nivel}`, { headers, query, signal: consulta.signal })
+      const respuesta = await apiRequest<OpcionCatalogo[]>(`/api/catalogo/${nivel}`, { headers, query, signal: consulta.signal })
       if (consultas[nivel] === consulta) opciones[nivel].value = respuesta
     } catch (err) {
       if (consultas[nivel] === consulta) errores[nivel] = authError(err, mensajeError[nivel])
@@ -77,14 +78,18 @@ export function useCatalogoVehiculos() {
   }
 
   async function abrir(registro?: { marcaId: number; modeloId: number; versionId: number | null }) {
+    if (!registro && navigationKey && marcaId.value) {
+      registro = { marcaId: marcaId.value, modeloId: modeloId.value || 0, versionId: versionId.value || null }
+    }
     cerrar()
     const turno = apertura
     inicializando = true
     marcaId.value = registro?.marcaId ?? ''
-    modeloId.value = registro?.modeloId ?? ''
+    modeloId.value = registro?.modeloId || ''
     versionId.value = registro?.versionId ?? ''
     const solicitudes = [cargar('marcas')]
-    if (registro) solicitudes.push(cargar('modelos'), cargar('versiones'))
+    if (registro?.marcaId) solicitudes.push(cargar('modelos'))
+    if (registro?.modeloId) solicitudes.push(cargar('versiones'))
     await Promise.all(solicitudes)
     if (turno === apertura) inicializando = false
   }

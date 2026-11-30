@@ -1,3 +1,4 @@
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import { authError } from '~/composables/useAuthApi'
 import { notificarCambioDashboard } from '~/composables/useDashboardCambios'
 import type { Appointment } from '~/types'
@@ -5,7 +6,7 @@ import { adaptarTurno, type PaginaTurnos, type TurnoApi } from '~/utils/turnoApi
 
 export function useTurnos(rango: () => { desde: string; hasta: string }) {
   const { authorization } = useAuthApi()
-  const turnos = ref<Appointment[]>([])
+  const turnos = navigationRef<Appointment[]>('composables/useTurnos.ts:turnos', () => [])
   const cargando = ref(false)
   const error = ref('')
   const revision = ref(0)
@@ -15,7 +16,6 @@ export function useTurnos(rango: () => { desde: string; hasta: string }) {
     async ([headers, desde, hasta], _, onCleanup) => {
       const controller = new AbortController()
       onCleanup(() => controller.abort())
-      turnos.value = []
       error.value = ''
       cargando.value = !!headers
       if (!headers) return
@@ -25,7 +25,7 @@ export function useTurnos(rango: () => { desde: string; hasta: string }) {
         let pagina = 0
         let totalPaginas: number
         do {
-          const result = await $fetch<PaginaTurnos<TurnoApi>>('/api/turnos', {
+          const result = await apiRequest<PaginaTurnos<TurnoApi>>('/api/turnos', {
             headers, signal: controller.signal, query: { desde, hasta, pagina, tamano: 100 },
           })
           contenido.push(...result.contenido)

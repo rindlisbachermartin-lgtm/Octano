@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { Plus, Check, X, Search } from '@lucide/vue'
 import type { AuthUser } from '~/composables/useAuthApi'
@@ -26,13 +27,13 @@ interface CuentaPersonal extends AuthUser {
 const auth = useAuthApi()
 const { today } = useWorkshopDay()
 const { matches } = useHelpers()
-const usuarios = ref<CuentaPersonal[]>([])
-const mecanicos = ref<Mecanico[]>([])
+const usuarios = navigationRef<CuentaPersonal[]>('pages/personal.vue:usuarios', () => [])
+const mecanicos = navigationRef<Mecanico[]>('pages/personal.vue:mecanicos', () => [])
 const alta = ref<Alta | null>(null)
 const enEdicion = ref<CuentaPersonal | null>(null)
 const bajaPendiente = ref<CuentaPersonal | null>(null)
 const errorBaja = ref('')
-const search = ref('')
+const search = navigationRef('pages/personal.vue:search', () => '')
 const debouncedSearch = useDebouncedValue(search)
 const form = reactive({ email: '', password: '', confirmacion: '', nombre: '', apellido: '', telefono: '', fechaInicio: '' })
 type Campo = keyof typeof form
@@ -78,8 +79,8 @@ async function cargarPersonal() {
   errorLista.value = ''
   try {
     const [cuentas, fichas] = await Promise.all([
-      $fetch<CuentaPersonal[]>('/api/usuarios', { headers }),
-      $fetch<Mecanico[]>('/api/mecanicos', { headers }),
+      apiRequest<CuentaPersonal[]>('/api/usuarios', { headers }),
+      apiRequest<Mecanico[]>('/api/mecanicos', { headers }),
     ])
     usuarios.value = cuentas
     mecanicos.value = fichas
@@ -142,7 +143,7 @@ async function confirmarBaja() {
   errorBaja.value = ''
   guardando.value = true
   try {
-    await $fetch(`/api/${recurso}/estado`, { method: 'PATCH', headers, body: { activo: false } })
+    await apiRequest(`/api/${recurso}/estado`, { method: 'PATCH', headers, body: { activo: false } })
     bajaPendiente.value = null
     enEdicion.value = null
     if (usuario.id === auth.user.value?.id) {
@@ -230,15 +231,15 @@ async function guardar() {
   guardando.value = true
   try {
     if (editado) {
-      const cuenta = await $fetch<CuentaPersonal>(`/api/usuarios/${editado.id}`, {
+      const cuenta = await apiRequest<CuentaPersonal>(`/api/usuarios/${editado.id}`, {
         method: 'PUT', headers,
         body: { email: credenciales.email, datosPersonales: editado.rol === 'RECEPCION' ? null : datosPersonales },
       })
       if (cuenta.id === auth.user.value?.id) auth.user.value = cuenta
     } else if (tipo === 'ADMIN') {
-      await $fetch('/api/usuarios', { method: 'POST', headers, body: { ...credenciales, rol: tipo, datosPersonales } })
+      await apiRequest('/api/usuarios', { method: 'POST', headers, body: { ...credenciales, rol: tipo, datosPersonales } })
     } else {
-      await $fetch('/api/mecanicos/con-cuenta', { method: 'POST', headers, body: { ...credenciales, mecanico: datosPersonales } })
+      await apiRequest('/api/mecanicos/con-cuenta', { method: 'POST', headers, body: { ...credenciales, mecanico: datosPersonales } })
     }
     form.password = ''
     form.confirmacion = ''
@@ -278,7 +279,7 @@ onMounted(cargarPersonal)
     </div>
 
     <p v-if="mensaje" role="status">{{ mensaje }}</p>
-    <p v-if="cargando" class="muted" role="status">Cargando personal…</p>
+    <p v-if="cargando && !usuarios.length" class="muted" role="status">Cargando personal…</p>
     <div v-else-if="errorLista" class="panel">
       <p class="error-message" role="alert">{{ errorLista }}</p>
       <button type="button" class="button" @click="cargarPersonal">Reintentar</button>

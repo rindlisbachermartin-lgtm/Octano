@@ -1,5 +1,6 @@
+import { apiRequest } from '~/utils/navigationCache'
 import type { Client } from '~/types'
-import type { ClienteTitularApi } from '~/utils/vehiculoApi'
+import { adaptarTitular, type ClienteTitularApi } from '~/utils/vehiculoApi'
 
 export function useBusquedaTitulares(busqueda: Ref<string>, habilitado: () => boolean) {
   const auth = useAuthApi()
@@ -17,7 +18,7 @@ export function useBusquedaTitulares(busqueda: Ref<string>, habilitado: () => bo
     onCleanup(() => consulta.abort())
     cargando.value = true
     try {
-      const respuesta = await $fetch<{ contenido: ClienteTitularApi[] }>('/api/clientes', {
+      const respuesta = await apiRequest<{ contenido: ClienteTitularApi[] }>('/api/clientes', {
         headers, query: { q, activo: true, tamano: 20 }, signal: consulta.signal,
       })
       if (!consulta.signal.aborted) resultados.value = respuesta.contenido.map(adaptarTitular)

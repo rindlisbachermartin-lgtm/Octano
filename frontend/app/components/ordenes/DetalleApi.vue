@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { X, Check, Play, Pencil, Camera, Gauge, Calendar, Droplets, Filter, Receipt } from '@lucide/vue'
 import { vehicleLabel } from '~/utils/vehicleDisplay'
@@ -49,7 +50,7 @@ watch([authorization, () => props.id, revision], async ([headers, id], _, onClea
   cargando.value = !!headers
   if (!headers) return
   try {
-    const result = await $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo/${id}`, { headers, signal: controller.signal })
+    const result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${id}`, { headers, signal: controller.signal })
     if (controller.signal.aborted) return
     recibir(result)
     Object.assign(trabajo, { diagnostico: result.orden.diagnostico, kilometraje: result.orden.kilometraje, observacionesMecanico: result.orden.observacionesMecanico, aceite: result.orden.aceite, filtros: [...result.orden.filtros] })
@@ -65,7 +66,7 @@ async function ejecutar(ruta: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE
   error.value = ''
   mensaje.value = ''
   try {
-    const result = await $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.id}${ruta}`, { method, headers, body })
+    const result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.id}${ruta}`, { method, headers, body })
     if (!vigente || authorization.value?.Authorization !== headers.Authorization) return false
     recibir(result)
     mensaje.value = 'Orden actualizada.'
@@ -96,7 +97,7 @@ watch([authorization, () => detalle.value?.fotos.map(f => f.id).join(','), revis
   errorFotos.value = ''
   if (!headers || !detalle.value) return
   const results = await Promise.allSettled(detalle.value.fotos.map(async f => {
-    const blob = await $fetch<Blob>(`/api/ordenes-trabajo/${props.id}/fotos/${f.id}`, { headers, signal: controller.signal, responseType: 'blob' })
+    const blob = await apiRequest<Blob>(`/api/ordenes-trabajo/${props.id}/fotos/${f.id}`, { headers, signal: controller.signal, responseType: 'blob' })
     if (!controller.signal.aborted) urls[f.id] = URL.createObjectURL(blob)
   }))
   if (controller.signal.aborted) return

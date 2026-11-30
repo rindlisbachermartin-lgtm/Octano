@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { Check, X, Search, ChevronRight } from '@lucide/vue'
 import { authError } from '~/composables/useAuthApi'
@@ -101,7 +102,7 @@ watch(() => [props.open, auth.authorization.value, vehiculoRepuestosId.value, pr
       const actuales = await paginasPresupuestos<RepuestoApi>('/api/repuestos', headers, controller.signal, { activo: true, vehiculoId })
       const ids = [...new Set(form.value.items.map((item) => item.partId)
         .filter((id): id is number => typeof id === 'number' && !actuales.some((part) => part.id === id)))]
-      const anteriores = await Promise.all(ids.map((id) => $fetch<RepuestoApi>(`/api/repuestos/${id}`, { headers, signal: controller.signal })))
+      const anteriores = await Promise.all(ids.map((id) => apiRequest<RepuestoApi>(`/api/repuestos/${id}`, { headers, signal: controller.signal })))
       if (!controller.signal.aborted) {
         repuestosCompatibles.value = actuales.map(adaptarRepuesto)
         parts.value = [...actuales, ...anteriores].map(adaptarRepuesto)
@@ -122,7 +123,7 @@ watch(condicionIvaEmisorId, (id) => {
 
 async function cargarCondicionCliente(clienteId: number) {
   try {
-    const cliente = await $fetch<{ condicionIvaId: number }>(`/api/clientes/${clienteId}`, { headers: auth.authorization.value ?? undefined })
+    const cliente = await apiRequest<{ condicionIvaId: number }>(`/api/clientes/${clienteId}`, { headers: auth.authorization.value ?? undefined })
     if (vehiculoFijo.value || clienteSeleccionado.value?.id === clienteId) condicionIvaReceptorId.value = cliente.condicionIvaId
   } catch (err) {
     errorBusqueda.value = authError(err, 'No pudimos cargar la condición de IVA del cliente.')
@@ -133,8 +134,8 @@ onMounted(async () => {
   if (!auth.authorization.value) return
   try {
     const [lista, taller] = await Promise.all([
-      $fetch<{ id: number; nombre: string }[]>('/api/condiciones-iva', { headers: auth.authorization.value }),
-      $fetch<{ condicionIva: { id: number } | null }>(`/api/talleres/${auth.user.value?.tallerId}`, { headers: auth.authorization.value }),
+      apiRequest<{ id: number; nombre: string }[]>('/api/condiciones-iva', { headers: auth.authorization.value }),
+      apiRequest<{ condicionIva: { id: number } | null }>(`/api/talleres/${auth.user.value?.tallerId}`, { headers: auth.authorization.value }),
     ])
     condiciones.value = lista
     condicionIvaEmisorId.value = condiciones.value.find((item) => item.nombre === props.comprobante?.emisor?.condicionIva)?.id ?? taller.condicionIva?.id ?? null
@@ -180,7 +181,7 @@ watch([debouncedVehiculoSearch, clienteSeleccionado, () => props.open], async ([
   errorBusqueda.value = ''
   buscando.value = true
   try {
-    const respuesta = await $fetch<{ contenido: VehiculoOpcion[] }>('/api/vehiculos', {
+    const respuesta = await apiRequest<{ contenido: VehiculoOpcion[] }>('/api/vehiculos', {
       headers, query: { q, activo: true, tamano: 20 }, signal: consulta.signal,
     })
     if (!consulta.signal.aborted) opciones.value = respuesta.contenido
@@ -223,7 +224,7 @@ watch(() => [props.open, props.orden?.ordenId, props.comprobante?.id] as const, 
 async function seleccionarVehiculo(v: VehiculoOpcion) {
   if (!clienteSeleccionado.value) {
     try {
-      const cliente = await $fetch<ClienteTitularApi>(`/api/clientes/${v.clienteId}`, { headers: auth.authorization.value ?? undefined })
+      const cliente = await apiRequest<ClienteTitularApi>(`/api/clientes/${v.clienteId}`, { headers: auth.authorization.value ?? undefined })
       if (!props.open || clienteSeleccionado.value) return
       if (!cliente.activo) {
         errorBusqueda.value = 'El titular de este vehículo está inactivo. Seleccioná otro vehículo.'

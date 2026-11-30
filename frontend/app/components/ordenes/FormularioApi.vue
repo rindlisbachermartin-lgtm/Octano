@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { X, Search, Check, Camera, ImagePlus, Trash2 } from '@lucide/vue'
 import { prepareOrderPhoto } from '~/utils/orderPhoto'
@@ -93,7 +94,7 @@ async function modificarMaterial(id: number, method: 'PATCH' | 'DELETE') {
   error.value = ''
   mensajeMateriales.value = ''
   try {
-    const result = await $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.id}/repuestos/${id}`, { method, headers, body: method === 'PATCH' ? { cantidad: cantidades[id] } : undefined })
+    const result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.id}/repuestos/${id}`, { method, headers, body: method === 'PATCH' ? { cantidad: cantidades[id] } : undefined })
     if (authorization.value?.Authorization !== headers.Authorization) return
     recibirDetalle(result)
     mensajeMateriales.value = method === 'PATCH' ? 'Cantidad guardada.' : 'Repuesto eliminado.'
@@ -108,7 +109,7 @@ watch([authorization, () => detalle.value?.fotos.map(f => f.id).join(',')], asyn
   fotos.value = {}
   if (!headers || !props.orden || !detalle.value) return
   const results = await Promise.allSettled(detalle.value.fotos.map(async f => {
-    const blob = await $fetch<Blob>(`/api/ordenes-trabajo/${props.orden!.id}/fotos/${f.id}`, { headers, signal: controller.signal, responseType: 'blob' })
+    const blob = await apiRequest<Blob>(`/api/ordenes-trabajo/${props.orden!.id}/fotos/${f.id}`, { headers, signal: controller.signal, responseType: 'blob' })
     if (!controller.signal.aborted) urls[f.id] = URL.createObjectURL(blob)
   }))
   if (!controller.signal.aborted) {
@@ -128,7 +129,7 @@ async function cargarFoto(event: Event) {
   try {
     const datos = await prepareOrderPhoto(file)
     if (authorization.value?.Authorization !== headers.Authorization) return
-    const result = await $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.id}/fotos`, { method: 'POST', headers, body: { sector: sector.value, datos } })
+    const result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.id}/fotos`, { method: 'POST', headers, body: { sector: sector.value, datos } })
     if (authorization.value?.Authorization === headers.Authorization) { detalle.value = result; mensajeFotos.value = 'Foto guardada.' }
   } catch (err) { mensajeFotos.value = authError(err, 'No se pudo guardar la foto.') }
   finally { guardando.value = false }
@@ -146,7 +147,7 @@ watch([authorization, () => form.vehiculoId], async ([headers, vehiculoId], _, o
   try {
     const [parts, actual] = await Promise.all([
       paginasPresupuestos<RepuestoApi>('/api/repuestos', headers, controller.signal, { activo: true, vehiculoId }),
-      props.orden ? $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.id}`, { headers, signal: controller.signal }) : Promise.resolve(null),
+      props.orden ? apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.id}`, { headers, signal: controller.signal }) : Promise.resolve(null),
     ])
     if (!controller.signal.aborted) { catalogo.value = parts.map(adaptarRepuesto); if (actual) recibirDetalle(actual) }
   } catch (err) { if (!controller.signal.aborted) errorMateriales.value = authError(err, 'No se pudieron cargar los repuestos. Cerrá y volvé a abrir la orden.') }
@@ -160,7 +161,7 @@ watch(authorization, async (headers, _, onCleanup) => {
   cargando.value = !!(headers && !mecanico.value)
   if (!headers || mecanico.value) return
   try {
-    const result = await $fetch<typeof mecanicos.value>('/api/mecanicos', { headers, signal: controller.signal, query: { activo: true } })
+    const result = await apiRequest<typeof mecanicos.value>('/api/mecanicos', { headers, signal: controller.signal, query: { activo: true } })
     if (!controller.signal.aborted) mecanicos.value = result
   } catch (err) {
     if (!controller.signal.aborted) error.value = authError(err, 'No se pudieron cargar los mecánicos. Cerrá y volvé a abrir el formulario.')
@@ -176,7 +177,7 @@ watch([authorization, consulta, paginaVehiculos], async ([headers, q], _, onClea
   buscando.value = !!(headers && q.trim() && !props.orden)
   if (!buscando.value) return
   try {
-    const result = await $fetch<PaginaOrdenes<VehiculoApi>>('/api/vehiculos', {
+    const result = await apiRequest<PaginaOrdenes<VehiculoApi>>('/api/vehiculos', {
       headers, signal: controller.signal, query: { q: q.trim(), activo: true, pagina: paginaVehiculos.value, tamano: 20 },
     })
     if (!controller.signal.aborted) { vehiculos.value = result.contenido; paginasVehiculos.value = result.totalPaginas }
@@ -196,7 +197,7 @@ watch([authorization, () => form.vehiculoId], async ([headers, vehiculoId], _, o
     let totalPaginas: number
     const items: Presupuesto[] = []
     do {
-      const result = await $fetch<PaginaOrdenes<Presupuesto>>('/api/presupuestos', {
+      const result = await apiRequest<PaginaOrdenes<Presupuesto>>('/api/presupuestos', {
         headers, signal: controller.signal, query: { vehiculoId, pagina, tamano: 100 },
       })
       items.push(...result.contenido)
@@ -217,7 +218,7 @@ watch([authorization, () => form.presupuestoId], async ([headers, id], _, onClea
   if (!cargandoPresupuesto.value) return
   error.value = ''
   try {
-    const p = await $fetch<DetallePresupuesto>(`/api/presupuestos/${id}`, { headers, signal: controller.signal })
+    const p = await apiRequest<DetallePresupuesto>(`/api/presupuestos/${id}`, { headers, signal: controller.signal })
     if (controller.signal.aborted) return
     if (p.turnoId) {
       form.presupuestoId = ''
@@ -272,14 +273,14 @@ async function guardar() {
     const id = props.orden?.id
     const items = materiales.value.map(i => typeof i.partId === 'number' ? { repuestoId: i.partId, cantidad: i.quantity } : { repuestoId: null, descripcion: i.customName.trim(), cantidad: i.quantity, precioUnitario: i.unitPrice })
     let result = detalle.value
-    if (puedePlanificar.value || props.orden?.estado === 'EN_PROCESO') result = await $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo${id ? `/${id}` : ''}${puedePlanificar.value ? '' : '/trabajo'}`, {
+    if (puedePlanificar.value || props.orden?.estado === 'EN_PROCESO') result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo${id ? `/${id}` : ''}${puedePlanificar.value ? '' : '/trabajo'}`, {
       method: id ? 'PUT' : 'POST', headers,
       body: puedePlanificar.value ? { ...form, presupuestoId: form.presupuestoId ? Number(form.presupuestoId) : null, mecanicoId: Number(form.mecanicoId), descripcion: form.descripcion.trim(), indicaciones: form.indicaciones.trim(), items } : { ...trabajo, kilometraje: trabajo.kilometraje === '' ? null : trabajo.kilometraje },
     })
     if (!result) return
     if (authorization.value?.Authorization !== headers.Authorization) return
     if (items.length && !puedePlanificar.value) {
-      result = await $fetch<DetalleOrdenApi>(`/api/ordenes-trabajo/${result.orden.id}/repuestos`, { method: 'POST', headers, body: { items } })
+      result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${result.orden.id}/repuestos`, { method: 'POST', headers, body: { items } })
       if (authorization.value?.Authorization !== headers.Authorization) return
     }
     materiales.value = []

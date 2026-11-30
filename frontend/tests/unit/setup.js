@@ -12,6 +12,9 @@ import * as vehicleApi from '../../app/utils/vehiculoApi'
 import * as partApi from '../../app/utils/repuestoApi'
 import { authError } from '../../app/composables/useAuthApi'
 import { useAliquotasIva } from '../../app/composables/useAliquotasIva'
+import { clearNavigationMemory } from '../../app/utils/navigationCache'
+
+beforeEach(() => clearNavigationMemory())
 
 // La aplicación ya conoce estas funciones. Acá las agregamos para poder probarla sin iniciar Nuxt.
 Object.assign(globalThis, {

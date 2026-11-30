@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { X } from '@lucide/vue'
 import { authError } from '~/composables/useAuthApi'
 
@@ -33,11 +34,11 @@ watch([authorization, () => props.id, revision], async ([headers, id], _, onClea
   cargando.value = !!headers
   if (!headers) return
   try {
-    const result = await $fetch<ConsultaOrden>(`/api/ordenes-trabajo/${id}`, { headers, signal: controller.signal })
+    const result = await apiRequest<ConsultaOrden>(`/api/ordenes-trabajo/${id}`, { headers, signal: controller.signal })
     if (controller.signal.aborted) return
     datos.value = result
     const fotos = await Promise.allSettled(result.fotos.map(async foto => {
-      const blob = await $fetch<Blob>(`/api/ordenes-trabajo/${id}/fotos/${foto.id}`, { headers, signal: controller.signal, responseType: 'blob' })
+      const blob = await apiRequest<Blob>(`/api/ordenes-trabajo/${id}/fotos/${foto.id}`, { headers, signal: controller.signal, responseType: 'blob' })
       if (!controller.signal.aborted) urls[foto.id] = URL.createObjectURL(blob)
     }))
     if (controller.signal.aborted) return

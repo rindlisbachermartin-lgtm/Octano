@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import type { VehiculoApi } from '~/utils/vehiculoApi'
 import {
   Plus,
@@ -12,18 +13,18 @@ import type { Vehicle } from '~/types'
 const { notify } = useWorkshopToast()
 const auth = useAuthApi()
 
-const vehiculos = ref<Vehicle[]>([])
-const pagina = ref(0)
-const totalPaginas = ref(0)
-const total = ref(0)
+const vehiculos = navigationRef<Vehicle[]>('pages/vehiculos/index.vue:vehiculos', () => [])
+const pagina = navigationRef('pages/vehiculos/index.vue:pagina', () => 0)
+const totalPaginas = navigationRef('pages/vehiculos/index.vue:totalPaginas', () => 0)
+const total = navigationRef('pages/vehiculos/index.vue:total', () => 0)
 const cargando = ref(false)
 const errorLista = ref('')
-const mostrarArchivados = ref(false)
+const mostrarArchivados = navigationRef('pages/vehiculos/index.vue:mostrarArchivados', () => false)
 const cambiandoEstado = ref(false)
 const errorEstado = ref('')
 let consulta: AbortController | undefined
 
-const search = ref('')
+const search = navigationRef('pages/vehiculos/index.vue:search', () => '')
 const debouncedSearch = useDebouncedValue(search)
 const viewMode = useListView('vehiculos', 'cards', ['table', 'cards'] as const)
 const formModalOpen = ref(false)
@@ -42,7 +43,7 @@ async function cargarVehiculos(destino = 0) {
   cargando.value = true
   errorLista.value = ''
   try {
-    const listado = await $fetch<{ contenido: VehiculoApi[]; pagina: number; totalPaginas: number; totalElementos: number }>('/api/vehiculos', {
+    const listado = await apiRequest<{ contenido: VehiculoApi[]; pagina: number; totalPaginas: number; totalElementos: number }>('/api/vehiculos', {
       headers, signal: actual.signal, query: { q: debouncedSearch.value.trim(), activo: !mostrarArchivados.value, pagina: destino },
     })
     if (actual.signal.aborted) return
@@ -61,7 +62,7 @@ async function cargarVehiculos(destino = 0) {
   }
 }
 
-onMounted(() => cargarVehiculos())
+onMounted(() => cargarVehiculos(pagina.value))
 watch([debouncedSearch, mostrarArchivados], () => cargarVehiculos())
 onBeforeUnmount(() => consulta?.abort())
 
@@ -132,7 +133,7 @@ async function cambiarEstado(v: Vehicle) {
   cambiandoEstado.value = true
   errorEstado.value = ''
   try {
-    await $fetch(`/api/vehiculos/${v.id}/estado`, { method: 'PATCH', headers, body: { activo } })
+    await apiRequest(`/api/vehiculos/${v.id}/estado`, { method: 'PATCH', headers, body: { activo } })
     detailModalOpen.value = false
     notify(activo ? 'Vehículo reactivado.' : 'Vehículo archivado.')
     await cargarVehiculos(pagina.value)
@@ -196,7 +197,7 @@ async function cambiarEstado(v: Vehicle) {
     </div>
 
     <!-- VISTA 1: TARJETAS (CARDS) -->
-    <p v-if="cargando" role="status" class="muted">Cargando vehículos…</p>
+    <p v-if="cargando && !vehiculos.length" role="status" class="muted">Cargando vehículos…</p>
     <div v-else-if="errorLista" class="empty-state">
       <p role="alert">{{ errorLista }}</p>
       <button type="button" class="button" @click="cargarVehiculos(pagina)">Reintentar</button>

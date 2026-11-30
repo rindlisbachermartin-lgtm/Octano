@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import {
   ChevronLeft,
   ChevronRight,
@@ -24,7 +25,8 @@ const { notify } = useWorkshopToast()
 const viewMode = useListView('agenda', 'dia', ['dia', 'semana'] as const)
 const { today } = useWorkshopDay()
 const initialDate = String(useRoute().query.fecha || '')
-const date = ref(/^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : today.value)
+const date = navigationRef('pages/agenda.vue:date', () => /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : today.value)
+if (/^\d{4}-\d{2}-\d{2}$/.test(initialDate)) date.value = initialDate
 const modalDate = ref(today.value)
 const modalOpen = ref(false)
 const selectedTime = ref('11:00')
@@ -198,7 +200,7 @@ async function confirmCancellation() {
   actionError.value = ''
   try {
 
-      await $fetch<TurnoApi>(`/api/turnos/${a.id}/estado`, {
+      await apiRequest<TurnoApi>(`/api/turnos/${a.id}/estado`, {
         method: 'PATCH', headers: authorization.value, body: { estado: 'CANCELADO' },
       })
       recargar()
@@ -238,7 +240,7 @@ async function checkIn(a: Appointment, confirmed = false) {
       actionError.value = 'El turno todavía no tiene una orden de trabajo vinculada.'
       return
     }
-    await $fetch(`/api/ordenes-trabajo/${a.orderId}/ingreso`, { method: 'POST', headers: authorization.value })
+    await apiRequest(`/api/ordenes-trabajo/${a.orderId}/ingreso`, { method: 'POST', headers: authorization.value })
     recargar()
     appointmentToCheckIn.value = null
     notify(`Ingreso registrado. Orden #${a.orderId} habilitada para el mecánico.`)

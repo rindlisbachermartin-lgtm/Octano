@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import type { Vehicle } from '~/types'
 import { X, RefreshCw } from '@lucide/vue';
 
@@ -50,7 +51,7 @@ watch([auth.authorization, vehiculoHistorial, paginaTrabajos, revisionTrabajos],
   if (!headers || !vehiculoId) return
   try {
     // El historial pertenece al vehículo, incluso cuando cambia su titular.
-    const result = await $fetch<{ contenido: TrabajoVehiculo[]; totalPaginas: number }>('/api/ordenes-trabajo', {
+    const result = await apiRequest<{ contenido: TrabajoVehiculo[]; totalPaginas: number }>('/api/ordenes-trabajo', {
       headers, signal: controller.signal, query: { vehiculoId, estado: 'FINALIZADO', pagina: paginaTrabajos.value, tamano: 20 },
     })
     if (!controller.signal.aborted) { trabajos.value = result.contenido; paginasTrabajos.value = result.totalPaginas }
@@ -72,12 +73,12 @@ watch([() => props.open ? props.vehicle : null, auth.authorization], async ([veh
   cargandoHistorial.value = true
   try {
     const opciones = { headers, signal: consulta.signal }
-    const cambios = await $fetch<typeof historial.value>(`/api/vehiculos/${vehiculo.id}/titularidad`, opciones)
+    const cambios = await apiRequest<typeof historial.value>(`/api/vehiculos/${vehiculo.id}/titularidad`, opciones)
     const ids = new Set(cambios.flatMap(c => [c.clienteAnteriorId, c.clienteNuevoId]).filter(id => id !== null))
     ids.delete(vehiculo.client)
     const nombres = await Promise.all([...ids].map(async id => {
       try {
-        const titular = await $fetch<{ nombre: string }>(`/api/clientes/${id}`, opciones)
+        const titular = await apiRequest<{ nombre: string }>(`/api/clientes/${id}`, opciones)
         return [id, titular.nombre] as const
       } catch {
         return [id, `Cliente #${id}`] as const

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import type { Vehicle } from '~/types'
 import { Check, X, Search } from '@lucide/vue'
@@ -147,7 +148,7 @@ async function submit() {
   const id = props.vehicle?.id
   guardando.value = true
   try {
-    const respuesta = await $fetch<VehiculoApi>(id ? `/api/vehiculos/${id}` : '/api/vehiculos', {
+    const respuesta = await apiRequest<VehiculoApi>(id ? `/api/vehiculos/${id}` : '/api/vehiculos', {
       method: id ? 'PUT' : 'POST', headers,
       body: {
         clienteId: Number(form.value.client), modeloId: modeloId.value, versionId: versionId.value || null,

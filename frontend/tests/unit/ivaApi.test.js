@@ -17,7 +17,7 @@ test('carga las alícuotas desde la API con la autorización de la sesión', asy
   globalThis.$fetch = jest.fn(async () => catalogo)
   const { aliquotas, error } = useAliquotasIva()
   await flushPromises()
-  expect($fetch).toHaveBeenCalledWith('/api/aliquotas-iva', { headers })
+  expect($fetch).toHaveBeenCalledWith('/api/aliquotas-iva', { headers, signal: expect.any(AbortSignal) })
   expect(aliquotas.value).toEqual(catalogo)
   expect(error.value).toBe('')
 })

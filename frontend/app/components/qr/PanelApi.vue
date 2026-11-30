@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import { Plus, Download, Search, ExternalLink } from '@lucide/vue'
 import QRCode from 'qrcode'
 import { createQrTemplatePdf } from '~/utils/qrTemplatePdf'
@@ -6,17 +7,17 @@ import { authError } from '~/composables/useAuthApi'
 import { estadosQr, seleccionQr, type CodigoQrApi, type PaginaQr, type EstadoQr } from '~/utils/qrApi'
 
 const { authorization, puedeAdministrar } = useAuthApi()
-const filtro = ref<EstadoQr>('DISPONIBLE')
-const busqueda = ref('')
+const filtro = navigationRef<EstadoQr>('components/qr/PanelApi.vue:filtro', () => 'DISPONIBLE')
+const busqueda = navigationRef('components/qr/PanelApi.vue:busqueda', () => '')
 const consulta = useDebouncedValue(busqueda)
-const impresion = ref('')
-const pagina = ref(0)
-const paginas = ref(0)
-const total = ref(0)
+const impresion = navigationRef('components/qr/PanelApi.vue:impresion', () => '')
+const pagina = navigationRef('components/qr/PanelApi.vue:pagina', () => 0)
+const paginas = navigationRef('components/qr/PanelApi.vue:paginas', () => 0)
+const total = navigationRef('components/qr/PanelApi.vue:total', () => 0)
 const revision = ref(0)
-const codigos = ref<CodigoQrApi[]>([])
+const codigos = navigationRef<CodigoQrApi[]>('components/qr/PanelApi.vue:codigos', () => [])
 const seleccion = ref<string[]>([])
-const imagenes = ref<Record<string, string>>({})
+const imagenes = navigationRef<Record<string, string>>('components/qr/PanelApi.vue:imagenes', () => ({}))
 const cargando = ref(false)
 const ocupado = ref(false)
 const error = ref('')
@@ -33,14 +34,12 @@ watch([filtro, consulta, impresion], () => { pagina.value = 0 })
 watch([authorization, filtro, consulta, impresion, pagina, revision], async ([headers], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
-  codigos.value = []
   seleccion.value = []
-  imagenes.value = {}
   error.value = ''
   cargando.value = !!headers
   if (!headers) return
   try {
-    const result = await $fetch<PaginaQr<CodigoQrApi>>('/api/codigos-qr', {
+    const result = await apiRequest<PaginaQr<CodigoQrApi>>('/api/codigos-qr', {
       headers, signal: controller.signal, query: { estado: filtro.value, q: consulta.value.trim(), impreso: impresion.value || undefined, pagina: pagina.value, tamano: 16 },
     })
     if (controller.signal.aborted) return
@@ -59,7 +58,7 @@ async function generar() {
   ocupado.value = true
   error.value = ''
   try {
-    await $fetch('/api/codigos-qr/lotes', { method: 'POST', headers })
+    await apiRequest('/api/codigos-qr/lotes', { method: 'POST', headers })
     if (!vigente || authorization.value !== headers) return
     filtro.value = 'DISPONIBLE'; impresion.value = ''; busqueda.value = ''; pagina.value = 0; revision.value++
     mensaje.value = 'Se generaron 16 etiquetas. Seleccionalas para descargar la hoja.'
@@ -72,7 +71,7 @@ async function descargar() {
   ocupado.value = true
   error.value = ''
   try {
-    const etiquetas = await $fetch<CodigoQrApi[]>('/api/codigos-qr/plantillas', { method: 'POST', headers, body: seleccionQr(seleccion.value) })
+    const etiquetas = await apiRequest<CodigoQrApi[]>('/api/codigos-qr/plantillas', { method: 'POST', headers, body: seleccionQr(seleccion.value) })
     const response = await fetch('/graphics/qr-sticker-template.png')
     if (!response.ok) throw new Error('No se pudo cargar el diseño del sticker.')
     const imagen = new Uint8Array(await response.arrayBuffer())
@@ -88,7 +87,7 @@ async function imprimir() {
   ocupado.value = true
   error.value = ''
   try {
-    await $fetch('/api/codigos-qr/impresiones', { method: 'POST', headers, body: seleccionQr(seleccion.value) })
+    await apiRequest('/api/codigos-qr/impresiones', { method: 'POST', headers, body: seleccionQr(seleccion.value) })
     if (!vigente || authorization.value !== headers) return
     confirmarImpresion.value = false
     revision.value++
@@ -102,7 +101,7 @@ async function desvincular() {
   ocupado.value = true
   error.value = ''
   try {
-    await $fetch(`/api/codigos-qr/${baja.value.codigo}/vehiculo`, { method: 'DELETE', headers })
+    await apiRequest(`/api/codigos-qr/${baja.value.codigo}/vehiculo`, { method: 'DELETE', headers })
     if (!vigente || authorization.value !== headers) return
     baja.value = null
     revision.value++
@@ -127,7 +126,7 @@ async function desvincular() {
     <p v-if="mensaje" role="status">{{ mensaje }}</p>
     <p v-if="ocupado" role="status">Procesando etiquetas…</p>
     <p v-if="error" role="alert">{{ error }} <button v-if="!ocupado" class="text-button" @click="revision++">Actualizar lista</button></p>
-    <p v-if="cargando" role="status">Cargando etiquetas…</p>
+    <p v-if="cargando && !codigos.length" role="status">Cargando etiquetas…</p>
     <div v-else-if="!codigos.length && !error" class="empty-state"><h3>No hay etiquetas para estos filtros</h3><p>Generá un lote o probá otra búsqueda.</p></div>
     <div class="sticker-grid">
       <article v-for="c in codigos" :key="c.codigo" class="sticker-card" :class="{ selected: seleccion.includes(c.codigo) }">

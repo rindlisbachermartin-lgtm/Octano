@@ -1,3 +1,5 @@
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
+import { onScopeDispose } from 'vue'
 import { authError } from './useAuthApi'
 import { notificarCambioDashboard } from './useDashboardCambios'
 import {
@@ -36,13 +38,16 @@ export function useComprobantes() {
   const headers = computed(() => auth.authorization.value)
   const cargando = ref(false)
   const error = ref('')
-  const todos = ref<ComprobanteResumenApi[]>([])
-  const ordenesPendientes = ref<OrdenPendienteApi[]>([])
+  const todos = navigationRef<ComprobanteResumenApi[]>('composables/useComprobantes.ts:todos', () => [])
+  const ordenesPendientes = navigationRef<OrdenPendienteApi[]>('composables/useComprobantes.ts:ordenesPendientes', () => [])
   const cargandoOrdenes = ref(false)
   const errorOrdenes = ref('')
   const revision = ref(0)
   const ultimosFiltros = ref<{ q?: string; desde?: string; hasta?: string }>({})
   const ultimosFiltrosOrdenes = ref<{ q?: string; conPresupuesto?: boolean | null }>({})
+  let consulta = 0
+  let consultaOrdenes = 0
+  onScopeDispose(() => { consulta++; consultaOrdenes++ })
 
   function escapar(filtros: { q?: string; desde?: string; hasta?: string }) {
     return {
@@ -54,20 +59,23 @@ export function useComprobantes() {
 
   async function cargar(filtros: { q?: string; desde?: string; hasta?: string } = {}) {
     if (!headers.value) return
+    const actual = ++consulta
     ultimosFiltros.value = filtros
     cargando.value = true
     error.value = ''
     try {
-      todos.value = await todasLasPaginas<ComprobanteResumenApi>('/api/comprobantes', headers.value, escapar(filtros))
+      const resultado = await todasLasPaginas<ComprobanteResumenApi>('/api/comprobantes', headers.value, escapar(filtros))
+      if (actual === consulta) todos.value = resultado
     } catch (err) {
-      error.value = authError(err, 'No pudimos cargar los comprobantes.')
+      if (actual === consulta) error.value = authError(err, 'No pudimos cargar los comprobantes.')
     } finally {
-      cargando.value = false
+      if (actual === consulta) cargando.value = false
     }
   }
 
   async function cargarOrdenes(filtros: { q?: string; conPresupuesto?: boolean | null } = {}) {
     if (!headers.value) return
+    const actual = ++consultaOrdenes
     ultimosFiltrosOrdenes.value = filtros
     cargandoOrdenes.value = true
     errorOrdenes.value = ''
@@ -76,11 +84,12 @@ export function useComprobantes() {
         ...(filtros.q?.trim() ? { q: filtros.q.trim() } : {}),
         ...(filtros.conPresupuesto == null ? {} : { conPresupuesto: filtros.conPresupuesto }),
       }
-      ordenesPendientes.value = await todasLasPaginas<OrdenPendienteApi>('/api/comprobantes/ordenes-pendientes', headers.value, query)
+      const resultado = await todasLasPaginas<OrdenPendienteApi>('/api/comprobantes/ordenes-pendientes', headers.value, query)
+      if (actual === consultaOrdenes) ordenesPendientes.value = resultado
     } catch (err) {
-      errorOrdenes.value = authError(err, 'No pudimos cargar las órdenes finalizadas.')
+      if (actual === consultaOrdenes) errorOrdenes.value = authError(err, 'No pudimos cargar las órdenes finalizadas.')
     } finally {
-      cargandoOrdenes.value = false
+      if (actual === consultaOrdenes) cargandoOrdenes.value = false
     }
   }
 
@@ -93,11 +102,11 @@ export function useComprobantes() {
   }
 
   function obtener(id: number) {
-    return $fetch<ComprobanteApi>(`/api/comprobantes/${id}`, { headers: headers.value ?? undefined })
+    return apiRequest<ComprobanteApi>(`/api/comprobantes/${id}`, { headers: headers.value ?? undefined })
   }
 
   async function crearDesdeOrden(ordenId: number) {
-    const respuesta = await $fetch<ComprobanteApi>(`/api/comprobantes/desde-orden/${ordenId}`, {
+    const respuesta = await apiRequest<ComprobanteApi>(`/api/comprobantes/desde-orden/${ordenId}`, {
       method: 'POST', headers: headers.value ?? undefined,
     })
     await recargar()
@@ -106,7 +115,7 @@ export function useComprobantes() {
   }
 
   async function guardar(solicitud: SolicitudComprobante, id?: number) {
-    const respuesta = await $fetch<ComprobanteApi>(id ? `/api/comprobantes/${id}` : '/api/comprobantes', {
+    const respuesta = await apiRequest<ComprobanteApi>(id ? `/api/comprobantes/${id}` : '/api/comprobantes', {
       method: id ? 'PUT' : 'POST', headers: headers.value ?? undefined, body: solicitud,
     })
     await recargar()
@@ -115,7 +124,7 @@ export function useComprobantes() {
   }
 
   async function emitir(id: number) {
-    const respuesta = await $fetch<ComprobanteApi>(`/api/comprobantes/${id}/emision`, {
+    const respuesta = await apiRequest<ComprobanteApi>(`/api/comprobantes/${id}/emision`, {
       method: 'POST', headers: headers.value ?? undefined,
     })
     await recargar()
@@ -124,7 +133,7 @@ export function useComprobantes() {
   }
 
   async function cobrar(id: number, datos: DatosCobro) {
-    const respuesta = await $fetch<ComprobanteApi>(`/api/comprobantes/${id}/cobro`, {
+    const respuesta = await apiRequest<ComprobanteApi>(`/api/comprobantes/${id}/cobro`, {
       method: 'POST', headers: headers.value ?? undefined, body: datos,
     })
     await recargar()
@@ -133,7 +142,7 @@ export function useComprobantes() {
   }
 
   async function cobrarOrden(ordenId: number, datos: DatosCobro) {
-    const respuesta = await $fetch<ComprobanteApi>(`/api/comprobantes/desde-orden/${ordenId}/cobro`, {
+    const respuesta = await apiRequest<ComprobanteApi>(`/api/comprobantes/desde-orden/${ordenId}/cobro`, {
       method: 'POST', headers: headers.value ?? undefined, body: datos,
     })
     await recargar()

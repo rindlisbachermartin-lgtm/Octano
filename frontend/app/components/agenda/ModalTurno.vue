@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import type { Appointment } from '~/types'
 import { Check, X, Search, AlertTriangle } from '@lucide/vue'
@@ -99,11 +100,11 @@ watch(() => [props.open, authorization.value, debouncedSearch.value.trim()] as c
     if (!open || !headers || !query) return
     try {
       const [vehicles, clients] = await Promise.all([
-        $fetch<PaginaTurnos<VehiculoApi>>('/api/vehiculos', { headers, signal, query: { activo: true, q: query.slice(0, 250), tamano: 50 } }),
-        $fetch<PaginaTurnos<ClienteTitularApi>>('/api/clientes', { headers, signal, query: { activo: true, q: query.slice(0, 90), tamano: 20 } }),
+        apiRequest<PaginaTurnos<VehiculoApi>>('/api/vehiculos', { headers, signal, query: { activo: true, q: query.slice(0, 250), tamano: 50 } }),
+        apiRequest<PaginaTurnos<ClienteTitularApi>>('/api/clientes', { headers, signal, query: { activo: true, q: query.slice(0, 90), tamano: 20 } }),
       ])
       const matchesByOwner = await Promise.all(clients.contenido.map(({ id }) =>
-        $fetch<PaginaTurnos<VehiculoApi>>('/api/vehiculos', { headers, signal, query: { activo: true, clienteId: id, tamano: 30 } }),
+        apiRequest<PaginaTurnos<VehiculoApi>>('/api/vehiculos', { headers, signal, query: { activo: true, clienteId: id, tamano: 30 } }),
       ))
       if (signal.aborted) return
       const results = [...vehicles.contenido, ...matchesByOwner.flatMap((page) => page.contenido)]
@@ -127,7 +128,7 @@ watch(() => [props.open, authorization.value, form.value.vehicle] as const,
     const editingCurrentVehicle = Number(vehicle) === (props.appointment?.vehicle ?? props.budget?.vehicle)
     if (editingCurrentVehicle && apiSelectedVehicle.value?.id !== Number(vehicle)) {
       try {
-        const item = await $fetch<VehiculoApi>(`/api/vehiculos/${vehicle}`, { headers, signal })
+        const item = await apiRequest<VehiculoApi>(`/api/vehiculos/${vehicle}`, { headers, signal })
         if (!signal.aborted) apiSelectedVehicle.value = adaptarVehiculo(item)
       } catch (err) {
         if (!signal.aborted) formError.value = authError(err, 'No se pudo cargar el vehículo del turno.')
@@ -140,7 +141,7 @@ watch(() => [props.open, authorization.value, form.value.vehicle] as const,
       let pagina = 0
       let totalPaginas: number
       do {
-        const result = await $fetch<PaginaTurnos<PresupuestoTurnoApi>>('/api/presupuestos', {
+        const result = await apiRequest<PaginaTurnos<PresupuestoTurnoApi>>('/api/presupuestos', {
           headers, signal, query: { vehiculoId: vehicle, pagina, tamano: 100 },
         })
         items.push(...result.contenido)
@@ -262,7 +263,7 @@ async function saveApiAppointment(vehicle: Vehicle, headers: Record<string, stri
   showOverlapPrompt.value = false
   try {
     if (!allowOverlap) {
-      const disponibilidad = await $fetch<DisponibilidadTurno>('/api/turnos/disponibilidad', {
+      const disponibilidad = await apiRequest<DisponibilidadTurno>('/api/turnos/disponibilidad', {
         headers, query: { ...horario, excluirTurnoId: id },
       })
       if (disponibilidad.vehiculoConTurno) {
@@ -274,7 +275,7 @@ async function saveApiAppointment(vehicle: Vehicle, headers: Record<string, stri
         return
       }
     }
-    const turno = await $fetch<TurnoApi>(id ? `/api/turnos/${id}` : '/api/turnos', {
+    const turno = await apiRequest<TurnoApi>(id ? `/api/turnos/${id}` : '/api/turnos', {
       method: id ? 'PUT' : 'POST', headers,
       body: {
         ...horario, horaFin: endTime || null, clienteId: vehicle.client, motivoVisita: reason.trim(),

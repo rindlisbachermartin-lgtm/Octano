@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
 import type { PresupuestoResumenApi } from '~/utils/presupuestoApi'
 import { Plus, FileText, Search, CalendarDays, Eye, LayoutGrid, Table, Archive, Pencil, X, Ban } from '@lucide/vue';
 import type { Budget } from '~/types'
@@ -7,17 +8,17 @@ import { adaptarPresupuesto, adaptarResumenPresupuesto, type PresupuestoApi, typ
 import { adaptarVehiculo, adaptarTitular, type VehiculoApi, type ClienteTitularApi } from '~/utils/vehiculoApi'
 
 const auth = useAuthApi()
-const apiQuotes = ref<PresupuestoConDatos[]>([])
+const apiQuotes = navigationRef<PresupuestoConDatos[]>('pages/presupuestos/index.vue:apiQuotes', () => [])
 const loading = ref(false)
 const error = ref('')
 const busy = ref(false)
 const revision = ref(0)
-const pagina = ref(0)
-const totalPaginas = ref(0)
-const total = ref(0)
+const pagina = navigationRef('pages/presupuestos/index.vue:pagina', () => 0)
+const totalPaginas = navigationRef('pages/presupuestos/index.vue:totalPaginas', () => 0)
+const total = navigationRef('pages/presupuestos/index.vue:total', () => 0)
 const editingBudget = ref<PresupuestoConDatos | null>(null)
-const stateFilter = ref<EstadoPresupuesto | ''>('')
-const stateCounts = ref<Record<string, number>>({})
+const stateFilter = navigationRef<EstadoPresupuesto | ''>('pages/presupuestos/index.vue:stateFilter', () => '')
+const stateCounts = navigationRef<Record<string, number>>('pages/presupuestos/index.vue:stateCounts', () => ({}))
 const stateFilters: { value: EstadoPresupuesto | ''; label: string }[] = [
   { value: 'PENDIENTE', label: 'Pendientes' },
   { value: 'ACEPTADO', label: 'Aceptados' },
@@ -33,9 +34,9 @@ const { money, statusClass, matches } = useHelpers()
 const { notify } = useWorkshopToast()
 
 const route = useRoute()
-const search = ref('')
+const search = navigationRef('pages/presupuestos/index.vue:search', () => '')
 const debouncedSearch = useDebouncedValue(search)
-const budgetSection = ref<'activos' | 'archivados'>('activos')
+const budgetSection = navigationRef<'activos' | 'archivados'>('pages/presupuestos/index.vue:budgetSection', () => 'activos')
 const viewMode = useListView('presupuestos', 'cards', ['table', 'cards'] as const)
 const formModalOpen = ref(false)
 const shareModalOpen = ref(false)
@@ -47,12 +48,11 @@ watch([auth.authorization, debouncedSearch, budgetSection, stateFilter, pagina, 
   const controller = new AbortController()
   const { signal } = controller
   onCleanup(() => controller.abort())
-  apiQuotes.value = []
   error.value = ''
   loading.value = !!headers
   if (!headers) return
   try {
-    const result = await $fetch<{ contenido: PresupuestoResumenApi[]; totalPaginas: number; totalElementos: number }>('/api/presupuestos', {
+    const result = await apiRequest<{ contenido: PresupuestoResumenApi[]; totalPaginas: number; totalElementos: number }>('/api/presupuestos', {
       headers, signal, query: {
         q: debouncedSearch.value.trim(), pagina: pagina.value, tamano: 20,
         ...(budgetSection.value === 'archivados' ? { estado: 'ANULADO' } : stateFilter.value ? { estado: stateFilter.value } : {}),
@@ -72,13 +72,12 @@ watch([auth.authorization, debouncedSearch, budgetSection, stateFilter, pagina, 
 }, { immediate: true })
 
 watch([auth.authorization, debouncedSearch, revision], async ([headers], _, onCleanup) => {
-  stateCounts.value = {}
   if (!headers) return
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   try {
     const entries = await Promise.all(stateFilters.map(async (filtro) => {
-      const result = await $fetch<{ totalElementos: number }>('/api/presupuestos', {
+      const result = await apiRequest<{ totalElementos: number }>('/api/presupuestos', {
         headers, signal: controller.signal,
         query: { q: debouncedSearch.value.trim(), tamano: 1, ...(filtro.value ? { estado: filtro.value } : {}) },
       })
@@ -98,7 +97,7 @@ async function editBudget(q: Budget) {
   busy.value = true
   error.value = ''
   try {
-    const item = await $fetch<PresupuestoApi>(`/api/presupuestos/${q.id}`, { headers: auth.authorization.value })
+    const item = await apiRequest<PresupuestoApi>(`/api/presupuestos/${q.id}`, { headers: auth.authorization.value })
     if (item.estado !== 'PENDIENTE' || item.turnoId || item.ordenId) {
       error.value = 'Solo se puede editar un presupuesto pendiente y sin turno u orden activa.'
       revision.value++
@@ -107,7 +106,7 @@ async function editBudget(q: Budget) {
     const presupuesto = adaptarPresupuesto(item)
     // El titular del presupuesto puede no coincidir con el titular actual del vehículo.
     try {
-      const cliente = await $fetch<ClienteTitularApi & { calle?: string; altura?: number }>(`/api/clientes/${item.clienteId}`, { headers: auth.authorization.value })
+      const cliente = await apiRequest<ClienteTitularApi & { calle?: string; altura?: number }>(`/api/clientes/${item.clienteId}`, { headers: auth.authorization.value })
       presupuesto.cliente = {
         ...adaptarTitular(cliente),
         address: [cliente.calle, cliente.altura].filter(value => value != null && value !== '').join(' '),
@@ -128,7 +127,7 @@ async function changeState() {
   busy.value = true
   error.value = ''
   try {
-    await $fetch(`/api/presupuestos/${change.budget.id}/estado`, {
+    await apiRequest(`/api/presupuestos/${change.budget.id}/estado`, {
       method: 'PATCH', headers: auth.authorization.value, body: { estado: change.estado },
     })
     pendingState.value = null
@@ -221,11 +220,11 @@ async function openViewBudget(q: Budget) {
     error.value = ''
     try {
       const headers = auth.authorization.value
-      const item = await $fetch<PresupuestoApi>(`/api/presupuestos/${q.id}`, { headers })
+      const item = await apiRequest<PresupuestoApi>(`/api/presupuestos/${q.id}`, { headers })
       const [client, car, taller] = await Promise.all([
-        $fetch<ClienteTitularApi & { calle?: string; altura?: number }>(`/api/clientes/${item.clienteId}`, { headers }),
-        $fetch<VehiculoApi>(`/api/vehiculos/${item.vehiculoId}`, { headers }),
-        $fetch<import('~/utils/presupuestoApi').TallerPresupuesto>(`/api/talleres/${auth.user.value!.tallerId}`, { headers }),
+        apiRequest<ClienteTitularApi & { calle?: string; altura?: number }>(`/api/clientes/${item.clienteId}`, { headers }),
+        apiRequest<VehiculoApi>(`/api/vehiculos/${item.vehiculoId}`, { headers }),
+        apiRequest<import('~/utils/presupuestoApi').TallerPresupuesto>(`/api/talleres/${auth.user.value!.tallerId}`, { headers }),
       ])
       const budget = adaptarPresupuesto(item)
       budget.cliente = { ...adaptarTitular(client), address: [client.calle, client.altura].filter(value => value != null && value !== '').join(' ') }
@@ -346,9 +345,9 @@ function soloDetalle(q: Budget) {
     </div>
 
     <!-- VISTA 1: TARJETAS (CARDS) -->
-    <p v-if="loading" class="muted" role="status">Cargando presupuestos…</p>
+    <p v-if="loading && !apiQuotes.length" class="muted" role="status">Cargando presupuestos…</p>
     <p v-if="error && !pendingState" class="error-message" role="alert">{{ error }} <button type="button" class="button small" @click="revision++">Reintentar</button></p>
-    <div v-if="!loading && viewMode === 'cards'" class="quote-grid">
+    <div v-if="(!loading || apiQuotes.length) && viewMode === 'cards'" class="quote-grid">
       <article
         v-for="q in filteredQuotes"
         :key="q.id"
@@ -413,7 +412,7 @@ function soloDetalle(q: Budget) {
     </div>
 
     <!-- VISTA 2: TABLA (TABLE) -->
-    <section v-else-if="!loading && viewMode === 'table' && filteredQuotes.length" class="panel budget-table">
+    <section v-else-if="(!loading || apiQuotes.length) && viewMode === 'table' && filteredQuotes.length" class="panel budget-table">
       <table>
         <thead>
           <tr>

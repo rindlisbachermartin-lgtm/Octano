@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { X } from '@lucide/vue'
 import type { Part } from '~/types'
@@ -40,7 +41,7 @@ async function cargar(pagina = 0) {
   cargando.value = true
   error.value = ''
   try {
-    listado.value = await $fetch<PaginaRepuestos<Movimiento>>(recurso, { headers, query: { pagina } })
+    listado.value = await apiRequest<PaginaRepuestos<Movimiento>>(recurso, { headers, query: { pagina } })
     if (pagina === 0 && listado.value.contenido[0]) stock.value = listado.value.contenido[0].stockPosterior
   } catch (err) {
     error.value = authError(err, 'No pudimos cargar los movimientos.')
@@ -56,7 +57,7 @@ async function registrar() {
   if (!props.editable || !headers || guardando.value || cargando.value || !cantidadValida.value || !motivo.value.trim()) return
   guardando.value = true
   try {
-    const movimiento = await $fetch<Movimiento>(recurso, {
+    const movimiento = await apiRequest<Movimiento>(recurso, {
       method: 'POST', headers, body: { tipo: tipo.value, cantidad: cantidad.value, motivo: motivo.value.trim() },
     })
     stock.value = movimiento.stockPosterior

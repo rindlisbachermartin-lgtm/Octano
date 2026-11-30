@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { useBusquedaTitulares } from '~/composables/useBusquedaTitulares'
 import type { Budget } from '~/types'
@@ -155,7 +156,7 @@ async function loadData(signal: AbortSignal, headers: Record<string, string>) {
     // El solicitante del presupuesto puede ser un titular anterior, incluso archivado.
     const presupuestoClienteId = props.budget?.registro.clienteId
     if (presupuestoClienteId && !clients.some(item => item.id === presupuestoClienteId)) {
-      clients.push(await $fetch<ClienteTitularApi>(`/api/clientes/${presupuestoClienteId}`, { headers, signal }))
+      clients.push(await apiRequest<ClienteTitularApi>(`/api/clientes/${presupuestoClienteId}`, { headers, signal }))
     }
     if (signal.aborted) return
     apiClients.value = clients.map(adaptarTitular)
@@ -191,7 +192,7 @@ watch(() => [props.open, auth.authorization.value, Number(form.value.vehicle), p
       const actuales = await paginasPresupuestos<RepuestoApi>('/api/repuestos', headers, controller.signal, { activo: true, vehiculoId })
       const ids = [...new Set(form.value.items.map(item => item.partId)
         .filter((id): id is number => typeof id === 'number' && !actuales.some(part => part.id === id)))]
-      const anteriores = await Promise.all(ids.map(id => $fetch<RepuestoApi>(`/api/repuestos/${id}`, { headers, signal: controller.signal })))
+      const anteriores = await Promise.all(ids.map(id => apiRequest<RepuestoApi>(`/api/repuestos/${id}`, { headers, signal: controller.signal })))
       if (controller.signal.aborted) return
       repuestosCompatibles.value = actuales.map(adaptarRepuesto)
       apiParts.value = [...actuales, ...anteriores].map(adaptarRepuesto)
@@ -278,7 +279,7 @@ async function submit() {
   saving.value = true
   try {
     const id = props.budget?.id
-    const result = await $fetch<PresupuestoApi>(id ? `/api/presupuestos/${id}` : '/api/presupuestos', {
+    const result = await apiRequest<PresupuestoApi>(id ? `/api/presupuestos/${id}` : '/api/presupuestos', {
       method: id ? 'PUT' : 'POST', headers: auth.authorization.value,
       body: {
         clienteId: selectedClientId.value ?? vehicle.client, vehiculoId: vehicle.id, descripcion: form.value.description.trim(),

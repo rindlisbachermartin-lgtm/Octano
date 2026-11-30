@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import type { Vehicle } from '~/types'
 import type { Client } from '~/types';
@@ -32,7 +33,7 @@ async function submit() {
   guardando.value = true
   error.value = ''
   try {
-    await $fetch(`/api/vehiculos/${props.vehicle.id}/titular`, { method: 'PATCH', headers, body: { clienteId: next.id } })
+    await apiRequest(`/api/vehiculos/${props.vehicle.id}/titular`, { method: 'PATCH', headers, body: { clienteId: next.id } })
     emit('saved')
   } catch (err) {
     error.value = authError(err, 'No pudimos cambiar el titular.')

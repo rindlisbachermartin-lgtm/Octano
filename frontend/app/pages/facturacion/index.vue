@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { navigationRef } from '~/utils/navigationCache'
 import type { DatosCobro } from '~/composables/useComprobantes'
 import type { SolicitudComprobante } from '~/composables/useComprobantes'
 import type { ComprobanteResumenApi } from '~/utils/comprobanteApi'
@@ -24,15 +25,15 @@ const {
 } = useComprobantes()
 
 type Seccion = 'pendientes' | 'cobrados' | 'ordenes'
-const seccion = ref<Seccion>('pendientes')
-const mes = ref('')
+const seccion = navigationRef<Seccion>('pages/facturacion/index.vue:seccion', () => 'pendientes')
+const mes = navigationRef('pages/facturacion/index.vue:mes', () => '')
 // El último día del mes actual mantiene habilitado todo el mes corriente, pero no los futuros.
 const maxMes = computed(() => {
   const [anio, numeroMes] = today.value.split('-').map(Number)
   const ultimo = new Date(anio, numeroMes, 0).getDate()
   return `${today.value.slice(0, 7)}-${String(ultimo).padStart(2, '0')}`
 })
-const clienteFiltro = ref('')
+const clienteFiltro = navigationRef('pages/facturacion/index.vue:clienteFiltro', () => '')
 const debouncedCliente = useDebouncedValue(clienteFiltro)
 
 const visorOpen = ref(false)
@@ -262,7 +263,7 @@ onMounted(async () => {
       <p v-if="error" class="error-message" role="alert">{{ error }}</p>
       <p v-if="errorOrdenes" class="error-message" role="alert">{{ errorOrdenes }}</p>
 
-      <div v-if="cargando || cargandoOrdenes" class="estado-carga"><Loader2 :size="18" class="spin" />Cargando comprobantes…</div>
+      <div v-if="(cargando || cargandoOrdenes) && !todos.length && !ordenesPendientes.length" class="estado-carga"><Loader2 :size="18" class="spin" />Cargando comprobantes…</div>
 
       <div v-else class="ready-orders-grid">
         <article

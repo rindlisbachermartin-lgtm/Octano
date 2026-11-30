@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import type { Part } from '~/types'
 import { Check, X, Archive, ArchiveRestore } from '@lucide/vue'
@@ -96,7 +97,7 @@ async function submit() {
   try {
     const f = form.value
     const id = props.part?.id
-    const respuesta = await $fetch<RepuestoApi>(id ? `/api/repuestos/${id}` : '/api/repuestos', {
+    const respuesta = await apiRequest<RepuestoApi>(id ? `/api/repuestos/${id}` : '/api/repuestos', {
       method: id ? 'PUT' : 'POST', headers,
       body: { codigoOem: f.oem.trim(), descripcion, marca,
         precioCosto: f.cost, margen: f.margin, stockMinimo: f.min },

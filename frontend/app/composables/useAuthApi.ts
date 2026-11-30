@@ -1,3 +1,4 @@
+import { clearNavigationMemory } from '~/utils/navigationCache'
 export type UserRole = 'DUENO' | 'ADMIN' | 'RECEPCION' | 'MECANICO'
 
 export interface AuthUser {
@@ -50,6 +51,7 @@ export function useAuthApi() {
   const workshopName = useState<string | null>('api-auth-workshop', () => null)
 
   function clear() {
+    clearNavigationMemory()
     if (expiryTimer) clearTimeout(expiryTimer)
     session.value = null
     user.value = null
@@ -78,6 +80,7 @@ export function useAuthApi() {
   }
 
   function accept(response: AuthResponse) {
+    clearNavigationMemory()
     const current = {
       token: response.tokenAcceso,
       expiresAt: Date.now() + response.expiraEnSegundos * 1000,
