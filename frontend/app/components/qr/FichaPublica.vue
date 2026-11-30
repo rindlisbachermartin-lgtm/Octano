@@ -63,12 +63,12 @@ const kilometraje = (valor: number | null) => valor === null ? 'Sin registrar' :
 .card-header { padding: 28px; }
 .workshop-name { font-size: 14px; font-weight: 700; margin-bottom: 20px; }
 .eyebrow-badge { display: inline-flex; align-items: center; gap: 7px; color: #2563eb; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
-.vehicle-main-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin: 20px 0; }
+.vehicle-main-row { display: flex; flex-direction: column; align-items: stretch; gap: 16px; margin: 20px 0; }
 .vehicle-identity { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
 .vehicle-name { min-width: 0; overflow-wrap: anywhere; }
 .vehicle-brand { flex: 0 0 64px; width: 64px; height: 56px; }
 .vehicle-main-row h1 { font-size: 26px; letter-spacing: -.8px; }
-.large-plate { font-size: 17px; }
+.large-plate { align-self: flex-end; font-size: 17px; }
 .odometer-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
 .odometer-strip strong { margin-left: auto; }
 .maintenance-block { padding: 24px 28px; border-top: 1px solid var(--line); }
