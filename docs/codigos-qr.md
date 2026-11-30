@@ -22,6 +22,8 @@ La relación tiene una sola fuente: `codigo_qr.vehiculo_id`. Vehículos devuelve
 
 ## Enlace que se graba
 
+«Gestionar QR» en Vehículos muestra la imagen del QR que ya tiene asignado y un enlace a su ficha digital. La vista previa consulta el código con autenticación y codifica su `urlPublica`, igual que el listado de etiquetas; no genera ni reemplaza una asignación. Incluye carga, error y reintento, y descarta imágenes pendientes si cambia el vehículo o la sesión.
+
 Configurar `PUBLIC_FRONTEND_URL` en `backend/.env.properties` o en el entorno, antes de imprimir:
 
 ```properties

@@ -131,6 +131,41 @@ test('el selector reúne todas las páginas de etiquetas sin mostrar paginación
   expect($fetch.mock.calls.map(([, options]) => options.query.pagina)).toEqual([0, 1])
 })
 
+test('gestionar QR muestra la imagen del asignado usando el enlace público del servidor', async () => {
+  const QRCode = require('qrcode')
+  $fetch.mockImplementation(url => Promise.resolve(url === '/api/vehiculos/4'
+    ? { id: 4, patente: 'ABC123', codigoQr: 'OCT-ACTUAL' }
+    : url === '/api/codigos-qr/OCT-ACTUAL' ? { codigo: 'OCT-ACTUAL', urlPublica: 'https://taller.example/qr/OCT-ACTUAL' }
+      : { contenido: [], totalPaginas: 0 }))
+  const w = mount(Vincular, { props: { vehiculoId: 4 } })
+  await flushPromises()
+  expect($fetch).toHaveBeenCalledWith('/api/codigos-qr/OCT-ACTUAL', expect.objectContaining({ headers: auth.authorization.value }))
+  expect(QRCode.toDataURL).toHaveBeenCalledWith('https://taller.example/qr/OCT-ACTUAL', expect.anything())
+  expect(w.get('img[alt="QR asignado OCT-ACTUAL"]').attributes('src')).toBe('data:image/png;base64,qr')
+  expect(w.get('a').attributes('href')).toBe('https://taller.example/qr/OCT-ACTUAL')
+  expect(w.emitted('saved')).toBeUndefined()
+  await w.setProps({ vehiculoId: null })
+  await flushPromises()
+  expect(w.find('.assigned-qr').exists()).toBe(false)
+})
+
+test('permite reintentar la vista previa sin modificar la asignación', async () => {
+  let intentos = 0
+  $fetch.mockImplementation(url => {
+    if (url === '/api/vehiculos/4') return Promise.resolve({ id: 4, codigoQr: 'OCT-ACTUAL' })
+    if (url === '/api/codigos-qr/OCT-ACTUAL') return ++intentos === 1 ? Promise.reject({ statusCode: 503 })
+      : Promise.resolve({ codigo: 'OCT-ACTUAL', urlPublica: 'https://taller.example/qr/OCT-ACTUAL' })
+    return Promise.resolve({ contenido: [], totalPaginas: 0 })
+  })
+  const w = mount(Vincular, { props: { vehiculoId: 4 } })
+  await flushPromises()
+  expect(w.get('.assigned-qr [role=alert]').text()).toContain('No pudimos mostrar el QR asignado')
+  await boton(w, 'Reintentar').trigger('click')
+  await flushPromises()
+  expect(w.find('.assigned-qr img').exists()).toBe(true)
+  expect($fetch.mock.calls.some(([, options]) => options.method === 'PUT')).toBe(false)
+})
+
 test('un rechazo al vincular mantiene el formulario y el QR anterior', async () => {
   $fetch.mockImplementation((url, options = {}) => options.method === 'PUT' ? Promise.reject({ statusCode: 400, data: { detail: 'Ese QR ya fue utilizado.' } }) : Promise.resolve({ id: 4, patente: 'ABC123', codigoQr: 'OCT-ANTERIOR' }))
   const w = mount(Vincular, { props: { codigo: 'OCT-1000', vehiculoId: 4 } })

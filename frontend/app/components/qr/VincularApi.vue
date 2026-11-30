@@ -2,6 +2,7 @@
 import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
 import { X, Search } from '@lucide/vue'
+import QRCode from 'qrcode'
 import { authError } from '~/composables/useAuthApi'
 import { normalizarCodigoQr, type CodigoQrApi, type PaginaQr } from '~/utils/qrApi'
 import type { VehiculoApi } from '~/utils/vehiculoApi'
@@ -21,6 +22,10 @@ const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
 const errorBusqueda = ref('')
+const vistaQr = ref<{ imagen: string; url: string } | null>(null)
+const cargandoQr = ref(false)
+const errorQr = ref('')
+const revisionQr = ref(0)
 let vigente = true
 onBeforeUnmount(() => { vigente = false })
 function cerrar() { if (!guardando.value) emit('close') }
@@ -45,20 +50,36 @@ watch(authorization, async (headers, _, onCleanup) => {
   } catch (err) { if (!controller.signal.aborted) error.value = authError(err, 'No se pudieron cargar las etiquetas disponibles.') }
 }, { immediate: true })
 
-watch(authorization, async (headers, _, onCleanup) => {
+watch([authorization, () => props.vehiculoId], async ([headers, vehiculoId], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   vehiculo.value = null
-  if (!headers || !props.vehiculoId) return
+  if (!headers || !vehiculoId) return
   cargando.value = true
   try {
-    const result = await apiRequest<VehiculoApi>(`/api/vehiculos/${props.vehiculoId}`, { headers, signal: controller.signal })
+    const result = await apiRequest<VehiculoApi>(`/api/vehiculos/${vehiculoId}`, { headers, signal: controller.signal })
     if (!controller.signal.aborted) vehiculo.value = result
   } catch (err) { if (!controller.signal.aborted) error.value = authError(err, 'No se pudo cargar el vehículo.') }
   finally { if (!controller.signal.aborted) cargando.value = false }
 }, { immediate: true })
 
 watch(consulta, () => { paginaVehiculos.value = 0 })
+watch([authorization, () => vehiculo.value?.codigoQr, revisionQr], async ([headers, asignado], _, onCleanup) => {
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  vistaQr.value = null
+  errorQr.value = ''
+  cargandoQr.value = !!(headers && asignado)
+  if (!headers || !asignado) return
+  try {
+    const etiqueta = await apiRequest<CodigoQrApi>(`/api/codigos-qr/${encodeURIComponent(asignado)}`, { headers, signal: controller.signal })
+    if (controller.signal.aborted) return
+    const imagen = await QRCode.toDataURL(etiqueta.urlPublica, { width: 280, margin: 4, errorCorrectionLevel: 'M' })
+    if (!controller.signal.aborted) vistaQr.value = { imagen, url: etiqueta.urlPublica }
+  } catch (err) {
+    if (!controller.signal.aborted) errorQr.value = authError(err, 'No pudimos mostrar el QR asignado.')
+  } finally { if (!controller.signal.aborted) cargandoQr.value = false }
+})
 watch([authorization, consulta, paginaVehiculos], async ([headers, q], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
@@ -95,6 +116,11 @@ async function guardar() {
     <form @keydown.enter="avanzarConEnter" @submit.prevent="guardar">
       <fieldset class="form-fields" :disabled="guardando">
         <div class="sticker-code"><span>Código del sticker</span><span class="sticker-value">{{ vehiculo?.codigoQr || props.codigo || 'Sin QR asignado' }}</span></div>
+        <div v-if="vehiculo?.codigoQr" class="assigned-qr">
+          <p v-if="cargandoQr" role="status">Cargando QR asignado…</p>
+          <p v-else-if="errorQr" role="alert">{{ errorQr }} <button type="button" class="text-button" @click="revisionQr++">Reintentar</button></p>
+          <template v-else-if="vistaQr"><img :src="vistaQr.imagen" :alt="`QR asignado ${vehiculo.codigoQr}`" width="180" height="180" /><a :href="vistaQr.url" target="_blank" rel="noopener" class="text-button">Abrir ficha digital</a></template>
+        </div>
         <div v-if="props.codigo && vehiculo?.codigoQr" class="sticker-code"><span>Nuevo código a vincular</span><span class="sticker-value">{{ codigo }}</span></div>
         <template v-if="!props.codigo">
           <label>Etiquetas disponibles
@@ -119,6 +145,8 @@ async function guardar() {
 
 <style scoped>
 .form-fields { border: 0; }
+.assigned-qr { display: flex; align-items: flex-start; flex-direction: column; gap: 8px; }
+.assigned-qr img { max-width: 100%; height: auto; border-radius: 8px; }
 .sticker-code { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; }
 .sticker-code > span { font-size: 12px; font-weight: 600; }
 .sticker-code .sticker-value { padding: 0; border: 0; background: none; box-shadow: none; font-size: 12px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
