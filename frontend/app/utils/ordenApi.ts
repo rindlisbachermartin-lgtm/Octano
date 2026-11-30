@@ -8,6 +8,8 @@ export const filtrosOrden = { ACEITE: 'Filtro de aceite', AIRE: 'Filtro de aire'
 export type EstadoOrden = keyof typeof estadosOrden
 export type TipoTrabajoOrden = keyof typeof tiposTrabajoOrden
 export type FiltroOrden = keyof typeof filtrosOrden
+export const componentesDistribucionOrden = { CORREA_DENTADA: 'Correa dentada', TENSORES: 'Tensores', RODAMIENTO: 'Rodamiento', AGUA_DESTILADA: 'Agua destilada', REFRIGERANTE: 'Refrigerante', CORREA_POLI_V: 'Correa poli V' } as const
+export type ComponenteDistribucionOrden = keyof typeof componentesDistribucionOrden
 
 export interface OrdenApi {
   id: number
@@ -24,6 +26,7 @@ export interface OrdenApi {
   kilometraje: number | null
   proximoServiceKm?: number | null
   proximaDistribucionKm?: number | null
+  componentesDistribucion?: ComponenteDistribucionOrden[]
   aceite: string
   filtros: FiltroOrden[]
   manoObra: number
@@ -67,7 +70,7 @@ export function fechaOrden(fecha: string | null) {
   return fecha ? new Date(fecha).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : 'Sin registrar'
 }
 
-export function cierreOrden(kilometraje: number | null | '', observacionesMecanico: string, aceite: string, filtros: FiltroOrden[], service: boolean, kilometrajeActual: number | null = null, intervaloServiceKm: number | null | '' = null, distribucion = false, intervaloDistribucionKm: number | null | '' = null) {
+export function cierreOrden(kilometraje: number | null | '', observacionesMecanico: string, aceite: string, filtros: FiltroOrden[], service: boolean, kilometrajeActual: number | null = null, intervaloServiceKm: number | null | '' = null, distribucion = false, intervaloDistribucionKm: number | null | '' = null, componentesDistribucion: ComponenteDistribucionOrden[] = []) {
   if (typeof kilometraje !== 'number' || !Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 9999999) {
     throw new Error('Ingresá un kilometraje entero entre 0 y 9999999.')
   }
@@ -80,5 +83,5 @@ export function cierreOrden(kilometraje: number | null | '', observacionesMecani
       throw new Error(`Indicá en cuántos kilómetros corresponde el próximo ${tipo}, sin superar 9999999 km en total.`)
     }
   }
-  return { kilometraje, observacionesMecanico: observacionesMecanico.trim(), aceite: service ? aceite.trim() : '', filtros: service ? [...filtros] : [], intervaloServiceKm: service ? intervaloServiceKm : null, intervaloDistribucionKm: distribucion ? intervaloDistribucionKm : null }
+  return { kilometraje, observacionesMecanico: observacionesMecanico.trim(), aceite: service ? aceite.trim() : '', filtros: service ? [...filtros] : [], intervaloServiceKm: service ? intervaloServiceKm : null, intervaloDistribucionKm: distribucion ? intervaloDistribucionKm : null, componentesDistribucion: distribucion ? [...componentesDistribucion] : [] }
 }

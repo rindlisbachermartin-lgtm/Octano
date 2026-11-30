@@ -27,10 +27,12 @@ public final class OrdenesDatos {
     public record Cierre(@NotNull @Min(0) @Max(9999999) Integer kilometraje, @Size(max=4000) String observacionesMecanico,
                           @Size(max=120) String aceite, @NotNull @Size(max=4) List<@NotNull Filtro> filtros,
                           @Positive @Max(9999999) Integer intervaloServiceKm,
-                          @Positive @Max(9999999) Integer intervaloDistribucionKm) {
-        public Cierre { observacionesMecanico=limpiar(observacionesMecanico); aceite=limpiar(aceite); }
+                          @Positive @Max(9999999) Integer intervaloDistribucionKm,
+                          @Size(max=6) List<@NotNull ComponenteDistribucion> componentesDistribucion) {
+        public Cierre { observacionesMecanico=limpiar(observacionesMecanico); aceite=limpiar(aceite); componentesDistribucion=componentesDistribucion==null?List.of():componentesDistribucion; }
     }
     public enum Filtro { ACEITE, AIRE, HABITACULO, COMBUSTIBLE }
+    public enum ComponenteDistribucion { CORREA_DENTADA, TENSORES, RODAMIENTO, AGUA_DESTILADA, REFRIGERANTE, CORREA_POLI_V }
     public record Cancelacion(@NotBlank @Size(max=500) String motivo) { public Cancelacion { motivo=limpiar(motivo); } }
     public record TareaSolicitud(@NotBlank @Size(max=500) String descripcion) { public TareaSolicitud { descripcion=limpiar(descripcion); } }
     public record TareaEstado(@NotNull Boolean completada) { }
@@ -56,14 +58,14 @@ public final class OrdenesDatos {
             Instant finFecha,Instant estadoFecha,Long estadoUsuarioId,Instant fechaModif,Long usuarioModificacionId,
             String clienteNombre,String patente,String marca,String modelo,String version,String mecanicoNombre,
             LocalDate fechaTurno,LocalTime horaInicioTurno,LocalTime horaFinTurno,
-            Integer proximoServiceKm,Integer proximaDistribucionKm) {
+            Integer proximoServiceKm,Integer proximaDistribucionKm,List<String> componentesDistribucion) {
         public static Cabecera desde(OrdenTrabajo o) {
             return new Cabecera(o.id(),o.clienteId(),o.vehiculoId(),o.turnoId(),o.presupuestoId(),o.mecanicoId(),o.descripcion(),
                     o.tiposTrabajo(),o.indicaciones(),o.diagnostico(),o.observacionesMecanico(),o.kilometraje(),o.aceite(),o.filtros(),
                     o.manoObra(),o.porcentajeIva(),o.estado(),o.motivoCancelacion(),o.fechaCreacion(),o.ingresoFecha(),o.inicioFecha(),
                     o.finFecha(),o.estadoFecha(),o.estadoUsuarioId(),o.fechaModif(),o.usuarioModificacionId(),o.clienteNombre(),
                     o.patente(),o.marca(),o.modelo(),o.version(),o.mecanicoNombre(),o.fechaTurno(),o.horaInicioTurno(),o.horaFinTurno(),
-                    o.proximoServiceKm(),o.proximaDistribucionKm());
+                    o.proximoServiceKm(),o.proximaDistribucionKm(),o.componentesDistribucion());
         }
     }
     public record Respuesta(Cabecera orden, List<Tarea> tareas, List<Item> items, List<Foto> fotos, int progreso,

@@ -39,7 +39,7 @@ class OrdenTrabajoSesionTests {
         assertThrows(AccessDeniedException.class,()->servicio.obtener(1));
         assertThrows(AccessDeniedException.class,()->servicio.iniciar(1));
         assertThrows(AccessDeniedException.class,()->servicio.trabajo(1,new Trabajo("Intento",1000,"")));
-        assertThrows(AccessDeniedException.class,()->servicio.finalizar(1,new Cierre(1000,"","",List.of(),null,null)));
+        assertThrows(AccessDeniedException.class,()->servicio.finalizar(1,new Cierre(1000,"","",List.of(),null,null,List.of())));
         assertThrows(AccessDeniedException.class,()->servicio.agregarItems(1,List.of()));
         assertThrows(AccessDeniedException.class,()->servicio.cantidad(1,1,BigDecimal.ONE));
         assertThrows(AccessDeniedException.class,()->servicio.tareaEstado(1,1,true));

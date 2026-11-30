@@ -64,7 +64,7 @@ public class OrdenTrabajoRepository {
             rs.getLong("estado_usuario_id"),instante(rs,"fecha_modif"),rs.getLong("usuario_modificacion_id"),rs.getString("cliente_nombre"),
             rs.getString("patente"),rs.getString("marca"),rs.getString("modelo"),rs.getString("version_nombre"),rs.getString("mecanico_nombre"),
             rs.getObject("fecha_turno",LocalDate.class),rs.getObject("hora_inicio_turno",LocalTime.class),rs.getObject("hora_fin_turno",LocalTime.class),
-            rs.getObject("proximo_service_km",Integer.class),rs.getObject("proxima_distribucion_km",Integer.class));
+            rs.getObject("proximo_service_km",Integer.class),rs.getObject("proxima_distribucion_km",Integer.class),textos(rs,"componentes_distribucion"));
     private final NamedParameterJdbcTemplate jdbc;
     public OrdenTrabajoRepository(NamedParameterJdbcTemplate jdbc) { this.jdbc=jdbc; }
     private MapSqlParameterSource clave(long id,long taller) { return new MapSqlParameterSource("id",id).addValue("taller",taller); }
@@ -172,9 +172,10 @@ public class OrdenTrabajoRepository {
                 clave(id,taller).addValue("diagnostico",s.diagnostico()).addValue("km",s.kilometraje()).addValue("notas",s.observacionesMecanico()));
     }
     public void cierre(long id,long taller,Cierre s,Integer proximoService,Integer proximaDistribucion) {
-        jdbc.update("UPDATE octano.orden_trabajo SET kilometraje=:km,observaciones_mecanico=:notas,aceite=:aceite,filtros=string_to_array(:filtros,','),proximo_service_km=:service,proxima_distribucion_km=:distribucion WHERE id=:id AND taller_id=:taller",
+        jdbc.update("UPDATE octano.orden_trabajo SET kilometraje=:km,observaciones_mecanico=:notas,aceite=:aceite,filtros=string_to_array(:filtros,','),proximo_service_km=:service,proxima_distribucion_km=:distribucion,componentes_distribucion=string_to_array(:componentes,',') WHERE id=:id AND taller_id=:taller",
                 clave(id,taller).addValue("km",s.kilometraje()).addValue("notas",s.observacionesMecanico()).addValue("aceite",s.aceite())
                 .addValue("service",proximoService).addValue("distribucion",proximaDistribucion)
+                .addValue("componentes",String.join(",",s.componentesDistribucion().stream().distinct().map(Enum::name).toList()))
                 .addValue("filtros",String.join(",",s.filtros().stream().distinct().map(Enum::name).toList())));
     }
     public List<Tarea> tareas(long id,long taller) {

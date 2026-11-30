@@ -49,6 +49,8 @@ Cada cobro guarda su importe, fecha/hora del servidor, medio de pago, observacio
 
 ## Endpoints
 
+En «Sin emitir → Armar manualmente», el formulario consulta el detalle autenticado de la OT y precarga sus repuestos e insumos con las cantidades y precios unitarios históricos. Se conservan los renglones personalizados y los que ya no aparecen en las sugerencias compatibles. La carga no crea un comprobante: el usuario puede editarlo antes de guardar; el servidor confirma los importes al guardar. Una consulta fallida bloquea el guardado y las respuestas de órdenes anteriores se descartan. Editar un borrador existente conserva los renglones guardados en ese comprobante, sin recopiarlos desde la OT.
+
 Todos requieren `Authorization: Bearer <token>` de ADMIN o RECEPCION.
 
 | Método | Ruta | Operación |

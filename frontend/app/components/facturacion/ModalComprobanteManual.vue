@@ -11,6 +11,7 @@ import { paginasPresupuestos } from '~/utils/presupuestoApi'
 import { adaptarRepuesto, type RepuestoApi } from '~/utils/repuestoApi'
 import { adaptarTitular, type ClienteTitularApi } from '~/utils/vehiculoApi'
 import { etiquetaIva, valoresIva } from '~/utils/ivaApi'
+import type { DetalleOrdenApi } from '~/utils/ordenApi'
 
 interface VehiculoOpcion {
   id: number
@@ -76,7 +77,7 @@ const dinero = (valor: number) =>
   Number(valor || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const materiales = computed(() => form.value.items.reduce((sum, item) =>
-  sum + Number(item.cantidad || 0) * Number(item.precioUnitario || 0), 0))
+  sum + Number(item.quantity || 0) * Number(item.unitPrice || 0), 0))
 const subtotal = computed(() => Number(form.value.manoObra || 0) + materiales.value)
 const montoIva = computed(() => Math.round(subtotal.value * Number(form.value.porcentajeIva || 0) * 100) / 10000)
 const total = computed(() => Math.round((subtotal.value + montoIva.value) * 100) / 100)
@@ -88,7 +89,7 @@ const tipoPrevisto = computed(() => {
   return ['IVA Responsable Inscripto', 'Responsable Monotributo', 'Monotributista Social', 'Monotributo Trabajador Independiente Promovido'].includes(receptor) ? 'A' : 'B'
 })
 
-watch(() => [props.open, auth.authorization.value, vehiculoRepuestosId.value, props.comprobante?.id] as const, ([open, headers, vehiculoId], _, onCleanup) => {
+watch(() => [props.open, auth.authorization.value, vehiculoRepuestosId.value, props.comprobante?.id, props.orden?.ordenId] as const, ([open, headers, vehiculoId], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   parts.value = []
@@ -99,6 +100,14 @@ watch(() => [props.open, auth.authorization.value, vehiculoRepuestosId.value, pr
   cargandoRepuestos.value = true
   void (async () => {
     try {
+      if (props.orden && !props.comprobante) {
+        const detalle = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.ordenId}`, { headers, signal: controller.signal })
+        if (controller.signal.aborted) return
+        form.value.items = detalle.items.map((item, index) => ({
+          key: index + 1, partId: item.repuestoId ?? 'custom', customName: item.descripcion,
+          searchQuery: item.descripcion, quantity: Number(item.cantidad), unitPrice: Number(item.precioUnitario),
+        }))
+      }
       const actuales = await paginasPresupuestos<RepuestoApi>('/api/repuestos', headers, controller.signal, { activo: true, vehiculoId })
       const ids = [...new Set(form.value.items.map((item) => item.partId)
         .filter((id): id is number => typeof id === 'number' && !actuales.some((part) => part.id === id)))]
@@ -292,7 +301,7 @@ function submit() {
       ...(typeof item.partId === 'number' ? { repuestoId: item.partId } : {}),
       descripcion: item.partId === 'custom' ? item.customName.trim() : parts.value.find((part) => part.id === item.partId)?.name || item.searchQuery,
       cantidad: Number(item.quantity),
-      precioUnitario: Number(item.precioUnitario),
+      precioUnitario: Number(item.unitPrice),
     })),
   }
   emit('guardar', solicitud, props.comprobante?.id)

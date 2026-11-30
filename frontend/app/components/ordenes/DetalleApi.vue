@@ -6,6 +6,7 @@ import { vehicleLabel } from '~/utils/vehicleDisplay'
 import { authError } from '~/composables/useAuthApi'
 import { cierreOrden, estadosOrden, filtrosOrden, fechaOrden, type OrdenApi, type DetalleOrdenApi, type FiltroOrden } from '~/utils/ordenApi'
 import { prepareOrderPhoto } from '~/utils/orderPhoto'
+import { componentesDistribucionOrden, type ComponenteDistribucionOrden } from '~/utils/ordenApi'
 import ResumenImportes from './ResumenImportes.vue'
 import TablaRepuestos from './TablaRepuestos.vue'
 
@@ -23,6 +24,7 @@ const service = computed(() => !!orden.value?.tiposTrabajo.includes('SERVICE'))
 const distribucion = computed(() => !!orden.value?.tiposTrabajo.includes('DISTRIBUCION'))
 const intervaloServiceKm = ref<number | null | ''>(null)
 const intervaloDistribucionKm = ref<number | null | ''>(null)
+const componentesDistribucion = ref<ComponenteDistribucionOrden[]>([])
 const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
@@ -51,6 +53,7 @@ watch([authorization, () => props.id, revision], async ([headers, id], _, onClea
   detalle.value = null
   intervaloServiceKm.value = null
   intervaloDistribucionKm.value = null
+  componentesDistribucion.value = []
   error.value = ''
   cargando.value = !!headers
   if (!headers) return
@@ -58,6 +61,7 @@ watch([authorization, () => props.id, revision], async ([headers, id], _, onClea
     const result = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${id}`, { headers, signal: controller.signal })
     if (controller.signal.aborted) return
     recibir(result)
+    componentesDistribucion.value = [...(result.orden.componentesDistribucion ?? [])]
     Object.assign(trabajo, { diagnostico: result.orden.diagnostico, kilometraje: result.orden.kilometraje, observacionesMecanico: result.orden.observacionesMecanico, aceite: result.orden.aceite, filtros: [...result.orden.filtros] })
   } catch (err) {
     if (!controller.signal.aborted) error.value = authError(err, 'No se pudo cargar la orden.')
@@ -89,7 +93,7 @@ async function iniciar() {
 
 async function finalizar() {
   try {
-    const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value, detalle.value?.kilometrajeActual ?? null, intervaloServiceKm.value, distribucion.value, intervaloDistribucionKm.value)
+    const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value, detalle.value?.kilometrajeActual ?? null, intervaloServiceKm.value, distribucion.value, intervaloDistribucionKm.value, componentesDistribucion.value)
     if (await ejecutar('/finalizacion', 'POST', body)) finalizando.value = false
   } catch (err) { error.value = (err as Error).message }
 }
@@ -150,7 +154,8 @@ async function cargarFoto(event: Event) {
         </div>
         <section class="detail-section">
           <h3>Trabajo / Servicio</h3><p class="service-highlight">{{ orden.descripcion }}</p>
-          <div v-if="orden.aceite || orden.filtros.length || orden.proximoServiceKm != null || orden.proximaDistribucionKm != null" class="service-spec-panel">
+          <div v-if="orden.aceite || orden.filtros.length || orden.proximoServiceKm != null || orden.proximaDistribucionKm != null || orden.componentesDistribucion?.length" class="service-spec-panel">
+            <div v-if="orden.componentesDistribucion?.length" class="spec-row"><span class="spec-label">Componentes de distribución reemplazados</span><div class="filter-chips-list"><span v-for="c in orden.componentesDistribucion" :key="c" class="filter-chip-item"><Check :size="12" /> {{ componentesDistribucionOrden[c] }}</span></div></div>
             <div v-if="orden.proximoServiceKm != null" class="spec-row"><span class="spec-label">Próximo service</span><strong>{{ orden.proximoServiceKm.toLocaleString('es-AR') }} km</strong></div>
             <div v-if="orden.proximaDistribucionKm != null" class="spec-row"><span class="spec-label">Próxima distribución</span><strong>{{ orden.proximaDistribucionKm.toLocaleString('es-AR') }} km</strong></div>
             <div v-if="orden.aceite" class="spec-row"><span class="spec-label"><Droplets :size="13" /> Aceite utilizado</span><strong>{{ orden.aceite }}</strong></div>
@@ -215,6 +220,7 @@ async function cargarFoto(event: Event) {
 
         </template>
         <label v-if="distribucion">Próximo cambio de distribución en (km)<input v-model.number="intervaloDistribucionKm" name="intervaloDistribucionKm" type="number" min="1" :max="9999999 - Number(trabajo.kilometraje || 0)" step="1" required placeholder="Ej. 60000" /></label>
+        <fieldset v-if="distribucion"><legend>Componentes de distribución reemplazados</legend><div class="completion-filters"><label v-for="(label, key) in componentesDistribucionOrden" :key="key"><input v-model="componentesDistribucion" name="componentesDistribucion" type="checkbox" :value="key" />{{ label }}</label></div></fieldset>
         <label>Observaciones del mecánico<textarea v-model="trabajo.observacionesMecanico" rows="3" maxlength="4000" placeholder="Observaciones del trabajo realizado" /></label>
         <p v-if="error" class="error-message" role="alert">{{ error }}</p>
       </fieldset>

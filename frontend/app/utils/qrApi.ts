@@ -1,3 +1,5 @@
+import type { ComponenteDistribucionOrden } from './ordenApi'
+
 export type EstadoQr = 'DISPONIBLE' | 'ASIGNADO' | 'INUTILIZADO'
 export interface CodigoQrApi {
   codigo: string
@@ -14,6 +16,7 @@ export interface CodigoQrApi {
 }
 export interface PaginaQr<T> { contenido: T[]; totalElementos: number; totalPaginas: number }
 export interface MantenimientoQr {
+  componentesDistribucion?: ComponenteDistribucionOrden[]
   proximoKilometraje?: number | null
   fecha: string
   kilometraje: number | null

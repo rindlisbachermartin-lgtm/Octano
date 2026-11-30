@@ -15,7 +15,7 @@ public record OrdenTrabajo(Long id, Long tallerId, Long clienteId, Long vehiculo
         Long estadoUsuarioId, Instant fechaModif, Long usuarioModificacionId,
         String clienteNombre, String patente, String marca, String modelo, String version, String mecanicoNombre,
         LocalDate fechaTurno, LocalTime horaInicioTurno, LocalTime horaFinTurno,
-        Integer proximoServiceKm, Integer proximaDistribucionKm) {
+        Integer proximoServiceKm, Integer proximaDistribucionKm, List<String> componentesDistribucion) {
     public enum Estado { PENDIENTE_INGRESO, EN_ESPERA, EN_PROCESO, FINALIZADO, CANCELADO }
     public boolean sinIniciar() { return estado == Estado.PENDIENTE_INGRESO || estado == Estado.EN_ESPERA; }
 }

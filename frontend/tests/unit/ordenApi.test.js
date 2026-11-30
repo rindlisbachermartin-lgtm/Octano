@@ -587,7 +587,7 @@ test('el cierre valida service, permite cero km y limpia aceite y filtros para o
   expect(() => cierreOrden(10000000, '', '', [], false)).toThrow('kilometraje')
   expect(() => cierreOrden(20.5, '', '', [], false)).toThrow('kilometraje')
   expect(() => cierreOrden(0, '', ' ', [], true)).toThrow('aceite')
-  expect(cierreOrden(0, ' Listo ', ' 5W30 ', ['ACEITE'], true, null, 10000)).toEqual({ kilometraje: 0, observacionesMecanico: 'Listo', aceite: '5W30', filtros: ['ACEITE'], intervaloServiceKm: 10000, intervaloDistribucionKm: null })
+  expect(cierreOrden(0, ' Listo ', ' 5W30 ', ['ACEITE'], true, null, 10000)).toEqual({ kilometraje: 0, observacionesMecanico: 'Listo', aceite: '5W30', filtros: ['ACEITE'], intervaloServiceKm: 10000, intervaloDistribucionKm: null, componentesDistribucion: [] })
   expect(cierreOrden(100, '', '5W30', ['ACEITE'], false)).toMatchObject({ aceite: '', filtros: [] })
 })
 
@@ -610,16 +610,23 @@ test.each([['SERVICE'], ['DISTRIBUCION'], ['SERVICE', 'DISTRIBUCION']])('pide in
     await form.get('[name=intervaloServiceKm]').setValue(10000)
     await form.get('input[maxlength="120"]').setValue('5W30')
   }
-  if (tipos.includes('DISTRIBUCION')) await form.get('[name=intervaloDistribucionKm]').setValue(60000)
+  expect(form.findAll('[name=componentesDistribucion]')).toHaveLength(tipos.includes('DISTRIBUCION') ? 6 : 0)
+  if (tipos.includes('DISTRIBUCION')) {
+    await form.get('[name=intervaloDistribucionKm]').setValue(60000)
+    await form.get('[value=CORREA_DENTADA]').setValue(true)
+    await form.get('[value=REFRIGERANTE]').setValue(true)
+  }
   await form.trigger('submit')
   await flushPromises()
   expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ body: expect.objectContaining({
     kilometraje: 100000, intervaloServiceKm: tipos.includes('SERVICE') ? 10000 : null,
     intervaloDistribucionKm: tipos.includes('DISTRIBUCION') ? 60000 : null,
+    componentesDistribucion: tipos.includes('DISTRIBUCION') ? ['CORREA_DENTADA', 'REFRIGERANTE'] : [],
   }) }))
   expect(form.get('[role=alert]').text()).toContain('No se pudo finalizar')
   if (tipos.includes('SERVICE')) expect(form.get('[name=intervaloServiceKm]').element.value).toBe('10000')
   if (tipos.includes('DISTRIBUCION')) expect(form.get('[name=intervaloDistribucionKm]').element.value).toBe('60000')
+  if (tipos.includes('DISTRIBUCION')) expect(form.get('[value=CORREA_DENTADA]').element.checked).toBe(true)
 })
 
 test('finaliza un service con sus datos de mantenimiento y muestra la orden cerrada', async () => {
@@ -641,7 +648,7 @@ test('finaliza un service con sus datos de mantenimiento y muestra la orden cerr
   await form.get('input[name=intervaloServiceKm]').setValue(10000)
   await form.trigger('submit')
   await flushPromises()
-  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ method: 'POST', body: { kilometraje: 0, observacionesMecanico: '', aceite: '5W30', filtros: ['ACEITE'], intervaloServiceKm: 10000, intervaloDistribucionKm: null } }))
+  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ method: 'POST', body: { kilometraje: 0, observacionesMecanico: '', aceite: '5W30', filtros: ['ACEITE'], intervaloServiceKm: 10000, intervaloDistribucionKm: null, componentesDistribucion: [] } }))
   expect(detalle.text()).toContain('Finalizado')
   expect(boton(detalle, 'Editar')).toBeUndefined()
   expect(boton(detalle, 'Finalizar orden')).toBeUndefined()

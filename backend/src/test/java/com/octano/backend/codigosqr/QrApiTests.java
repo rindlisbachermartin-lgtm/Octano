@@ -240,6 +240,8 @@ class QrApiTests {
                 .andExpect(jsonPath("$.ultimaDistribucion.observaciones").doesNotExist())
                 .andExpect(jsonPath("$.ultimaDistribucion.kilometraje").value(100))
                 .andExpect(jsonPath("$.ultimaDistribucion.proximoKilometraje").value(60100))
+                .andExpect(jsonPath("$.ultimaDistribucion.componentesDistribucion[0]").value("CORREA_DENTADA"))
+                .andExpect(jsonPath("$.ultimaDistribucion.componentesDistribucion[1]").value("TENSORES"))
                 .andExpect(jsonPath("$.ultimaDistribucion.repuestos[0]").value("Kit de correa"));
         assertFalse(ficha.andReturn().getResponse().getContentAsString().contains("Comentario confidencial"));
     }
@@ -253,7 +255,7 @@ class QrApiTests {
     private void finalizar(long id,int km,String aceite,String filtros) throws Exception {
         var iniciada=leer(enviar("/api/ordenes-trabajo/"+id+"/inicio","").andExpect(status().isOk()));
         String intervalo=iniciada.get("orden").get("tiposTrabajo").toString().contains("SERVICE")
-                ? "\"intervaloServiceKm\":10000" : "\"intervaloDistribucionKm\":60000";
+                ? "\"intervaloServiceKm\":10000" : "\"intervaloDistribucionKm\":60000,\"componentesDistribucion\":[\"CORREA_DENTADA\",\"TENSORES\"]";
         enviar("/api/ordenes-trabajo/"+id+"/finalizacion","{\"kilometraje\":"+km+",\"aceite\":\""+aceite+"\",\"filtros\":"+filtros+",\"observacionesMecanico\":\"Comentario confidencial\","+intervalo+"}").andExpect(status().isOk());
     }
 

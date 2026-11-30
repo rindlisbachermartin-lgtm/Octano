@@ -211,6 +211,8 @@ public class OrdenTrabajoService {
         boolean service=o.tiposTrabajo().contains(Presupuesto.TipoTrabajo.SERVICE);
         if(service && s.aceite().isBlank()) throw new DatosInvalidosException("Indicá el aceite utilizado en el service.");
         if(!service && (!s.aceite().isEmpty() || !s.filtros().isEmpty())) throw new DatosInvalidosException("Aceite y filtros corresponden a un trabajo de service.");
+        if(!o.tiposTrabajo().contains(Presupuesto.TipoTrabajo.DISTRIBUCION) && !s.componentesDistribucion().isEmpty())
+            throw new DatosInvalidosException("Los componentes de distribución no corresponden al trabajo realizado.");
         var v=vehiculos.buscar(o.vehiculoId(),o.tallerId(),true).orElseThrow();
         // El cierre y el kilometraje del vehículo se confirman juntos.
         if(v.getKilometraje()!=null && s.kilometraje()<v.getKilometraje())

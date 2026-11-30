@@ -55,6 +55,8 @@ La ficha muestra «Próximo service» y «Próxima distribución» con el kilome
 
 ## Ficha pública
 
+El detalle de distribución muestra `componentesDistribucion`, la selección confirmada por el mecánico en el cierre, con guiones y la misma alineación que los filtros del service. Si la lista está vacía, indica que no se informaron componentes reemplazados; no deduce reemplazos a partir de los repuestos consumidos. El campo `repuestos` sigue disponible en la API para los materiales históricos.
+
 `GET /api/publico/qr/{codigo}` no requiere JWT. Devuelve:
 
 - `codigo`, `estado` y `tallerNombre` (nombre del taller propietario de la etiqueta).

@@ -230,7 +230,24 @@ class OrdenTrabajoApiTests {
         long id=orden("OTRO"); enviar(ruta(id)+"/inicio","").andExpect(status().isOk());
         enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1000,\"filtros\":[],\"intervaloServiceKm\":10000}").andExpect(status().isBadRequest());
         enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1000,\"filtros\":[],\"intervaloDistribucionKm\":60000}").andExpect(status().isBadRequest());
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1000,\"filtros\":[],\"componentesDistribucion\":[\"TENSORES\"]}").andExpect(status().isBadRequest());
         consultar(id).andExpect(jsonPath("$.orden.estado").value("EN_PROCESO"));
+    }
+
+    @Test void conservaLosComponentesSeleccionadosDeDistribucionYValidaElCatalogo() throws Exception {
+        long id=orden("DISTRIBUCION"); enviar(ruta(id)+"/inicio","").andExpect(status().isOk());
+        for(String componentes:List.of("[\"OTRO\"]","[null]","[\"TENSORES\",\"TENSORES\",\"TENSORES\",\"TENSORES\",\"TENSORES\",\"TENSORES\",\"TENSORES\"]")) {
+            enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1000,\"filtros\":[],\"intervaloDistribucionKm\":60000,\"componentesDistribucion\":"+componentes+"}")
+                    .andExpect(status().isBadRequest());
+            consultar(id).andExpect(jsonPath("$.orden.estado").value("EN_PROCESO"))
+                    .andExpect(jsonPath("$.orden.componentesDistribucion.length()").value(0));
+        }
+        enviar(ruta(id)+"/finalizacion","""
+                {"kilometraje":1000,"filtros":[],"intervaloDistribucionKm":60000,
+                 "componentesDistribucion":["CORREA_DENTADA","TENSORES","RODAMIENTO","AGUA_DESTILADA","REFRIGERANTE","CORREA_POLI_V"]}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.orden.componentesDistribucion.length()").value(6));
+        consultar(id).andExpect(jsonPath("$.orden.componentesDistribucion[0]").value("CORREA_DENTADA"))
+                .andExpect(jsonPath("$.orden.componentesDistribucion[5]").value("CORREA_POLI_V"));
     }
 
     @Test void noPermiteFinalizarConMenosKilometrosQueElVehiculoYAdmiteElMismoValor() throws Exception {

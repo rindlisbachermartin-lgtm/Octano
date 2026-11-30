@@ -159,7 +159,7 @@ test('la ficha pública consulta sin JWT, conserva cero km y filtros vacíos', a
 test('la ficha muestra los próximos kilometrajes confirmados y usa el mismo desplegable en ambos mantenimientos', async () => {
   const mantenimiento = { fecha: '2026-11-30', kilometraje: 100000, aceite: '5W30', filtros: ['ACEITE'], repuestos: [] }
   $fetch.mockResolvedValue({ estado: 'ASIGNADO', tallerNombre: 'Taller', vehiculo: { patente: 'ABC123', marca: 'Audi', modelo: 'A4', anio: 2006, kilometraje: 100000 },
-    ultimoService: { ...mantenimiento, proximoKilometraje: 110000 }, ultimaDistribucion: { ...mantenimiento, proximoKilometraje: 160000 } })
+    ultimoService: { ...mantenimiento, proximoKilometraje: 110000 }, ultimaDistribucion: { ...mantenimiento, proximoKilometraje: 160000, componentesDistribucion: ['CORREA_DENTADA', 'TENSORES', 'RODAMIENTO', 'AGUA_DESTILADA', 'REFRIGERANTE', 'CORREA_POLI_V'] } })
   const w = mount(Ficha, { props: { codigo: 'OCT-1000' } })
   await flushPromises()
   expect(w.text()).toContain('Próximo service: 110.000 km')
@@ -167,6 +167,8 @@ test('la ficha muestra los próximos kilometrajes confirmados y usa el mismo des
   expect(w.findAll('details.maintenance-details')).toHaveLength(2)
   expect(w.findAll('details > summary .dropdown-chevron')).toHaveLength(2)
   expect(w.findAll('details').every(d => !d.element.open)).toBe(true)
+  const lista = w.findAll('details')[1].get('ul.service-filters')
+  expect(lista.findAll('li').map(li => li.text())).toEqual(['Correa dentada', 'Tensores', 'Rodamiento', 'Agua destilada', 'Refrigerante', 'Correa poli V'])
 })
 
 test.each(['DISPONIBLE', 'INUTILIZADO'])('una etiqueta %s no expone datos antiguos de un vehículo', async estado => {

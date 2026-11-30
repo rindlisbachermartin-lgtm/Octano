@@ -5,6 +5,75 @@ const Factura = require('../../app/components/facturacion/ModalComprobanteManual
 const { paginasPresupuestos } = require('../../app/utils/presupuestoApi')
 const EditorRepuestos = require('../../app/components/common/EditorRepuestos.vue').default
 
+describe('factura manual desde una OT', () => {
+  let originales
+  const orden = { ordenId: 90, clienteId: 1, vehiculoId: 2, descripcion: 'Distribución', clienteNombre: 'Cliente', patente: 'ABC123' }
+  const items = [{ repuestoId: 7, descripcion: 'Correa histórica', cantidad: 2, precioUnitario: 80 }, { repuestoId: null, descripcion: 'Insumo de la OT', cantidad: 1, precioUnitario: 30 }]
+  beforeEach(() => {
+    originales = { useAuthApi: globalThis.useAuthApi, useBusquedaTitulares: globalThis.useBusquedaTitulares, $fetch: globalThis.$fetch }
+    globalThis.useAuthApi = () => ({ authorization: ref({ Authorization: 'test' }), user: ref({ tallerId: 1 }) })
+    globalThis.useBusquedaTitulares = () => ({ resultados: ref([]), cargando: ref(false), error: ref('') })
+    paginasPresupuestos.mockReset()
+    paginasPresupuestos.mockResolvedValue([{ id: 8, descripcion: 'Compatible', activo: true }])
+    globalThis.$fetch = jest.fn(async url => {
+      if (url === '/api/ordenes-trabajo/90') return { items }
+      if (url === '/api/repuestos/7') return { id: 7, descripcion: 'Correa actual', activo: true, precioVenta: 999 }
+      if (url === '/api/condiciones-iva') return [{ id: 1, nombre: 'Responsable Monotributo' }]
+      if (url === '/api/clientes/1') return { condicionIvaId: 1 }
+      return { condicionIva: { id: 1 } }
+    })
+  })
+  afterEach(() => Object.assign(globalThis, originales))
+  const montar = () => mount(Factura, { props: { open: false, orden }, global: { stubs: { CommonEditorRepuestos: EditorRepuestos, CommonBrandLogo: true } } })
+
+  test('copia los renglones con sus cantidades y precios históricos, calcula el total y permite editarlos', async () => {
+    const w = montar()
+    await w.setProps({ open: true })
+    await flushPromises()
+    const editor = w.findComponent(EditorRepuestos)
+    expect(editor.props('modelValue')).toEqual([
+      expect.objectContaining({ partId: 7, quantity: 2, unitPrice: 80, searchQuery: 'Correa histórica' }),
+      expect.objectContaining({ partId: 'custom', quantity: 1, unitPrice: 30, customName: 'Insumo de la OT' }),
+    ])
+    expect(editor.props('searchParts').map(p => p.id)).toEqual([8])
+    expect(editor.props('parts').map(p => p.id)).toEqual([8, 7])
+    expect(w.get('.totales').text()).toContain('190,00')
+    await w.get('form').trigger('submit')
+    expect(w.emitted('guardar')[0][0]).toMatchObject({ ordenId: 90, items: [
+      { repuestoId: 7, cantidad: 2, precioUnitario: 80 }, { descripcion: 'Insumo de la OT', cantidad: 1, precioUnitario: 30 },
+    ] })
+  })
+
+  test('bloquea el guardado si no puede consultar los repuestos de la OT', async () => {
+    const fetchAnterior = $fetch.getMockImplementation()
+    $fetch.mockImplementation(url => url === '/api/ordenes-trabajo/90'
+      ? Promise.reject({ statusCode: 503 }) : fetchAnterior(url))
+    const w = montar()
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('No pudimos cargar los repuestos')
+    expect(w.get('button[type=submit]').element.disabled).toBe(true)
+    await w.get('form').trigger('submit')
+    expect(w.emitted('guardar')).toBeUndefined()
+  })
+
+  test('descarta la respuesta de una OT anterior aunque el vehículo sea el mismo', async () => {
+    let resolver
+    const pendiente = new Promise(resolve => { resolver = resolve })
+    const fetchAnterior = $fetch.getMockImplementation()
+    $fetch.mockImplementation(url => url === '/api/ordenes-trabajo/90' ? pendiente
+      : url === '/api/ordenes-trabajo/91' ? Promise.resolve({ items: [{ repuestoId: null, descripcion: 'OT nueva', cantidad: 1, precioUnitario: 50 }] }) : fetchAnterior(url))
+    const w = montar()
+    await w.setProps({ open: true })
+    await flushPromises()
+    await w.setProps({ orden: { ...orden, ordenId: 91 } })
+    await flushPromises()
+    resolver({ items })
+    await flushPromises()
+    expect(w.findComponent(EditorRepuestos).props('modelValue')).toEqual([expect.objectContaining({ customName: 'OT nueva', unitPrice: 50 })])
+  })
+})
+
 test('factura selecciona cliente y vehículo en campos separados y permite quitar ambas elecciones', async () => {
   const originales = { useAuthApi: globalThis.useAuthApi, useBusquedaTitulares: globalThis.useBusquedaTitulares, $fetch: globalThis.$fetch }
   globalThis.useAuthApi = () => ({ authorization: ref({ Authorization: 'test' }), user: ref({ tallerId: 1 }) })
