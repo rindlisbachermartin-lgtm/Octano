@@ -43,6 +43,7 @@ export interface OrdenApi {
 }
 
 export interface DetalleOrdenApi {
+  kilometrajeActual?: number | null
   orden: OrdenApi
   tareas: { id: number; descripcion: string; completada: boolean }[]
   items: { id: number; repuestoId: number | null; codigoOem: string | null; descripcion: string; cantidad: number; precioUnitario: number; subtotal: number; presupuestado: boolean; consumido: boolean }[]
@@ -64,9 +65,12 @@ export function fechaOrden(fecha: string | null) {
   return fecha ? new Date(fecha).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : 'Sin registrar'
 }
 
-export function cierreOrden(kilometraje: number | null | '', observacionesMecanico: string, aceite: string, filtros: FiltroOrden[], service: boolean) {
+export function cierreOrden(kilometraje: number | null | '', observacionesMecanico: string, aceite: string, filtros: FiltroOrden[], service: boolean, kilometrajeActual: number | null = null) {
   if (typeof kilometraje !== 'number' || !Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 9999999) {
     throw new Error('Ingresá un kilometraje entero entre 0 y 9999999.')
+  }
+  if (kilometrajeActual !== null && kilometraje < kilometrajeActual) {
+    throw new Error(`El kilometraje no puede ser menor al actual del vehículo (${kilometrajeActual.toLocaleString('es-AR')} km).`)
   }
   if (service && !aceite.trim()) throw new Error('Indicá el aceite utilizado en el service.')
   return { kilometraje, observacionesMecanico: observacionesMecanico.trim(), aceite: service ? aceite.trim() : '', filtros: service ? [...filtros] : [] }

@@ -116,7 +116,8 @@ public class OrdenTrabajoService {
         var rep=importe(items.stream().map(Item::subtotal).reduce(BigDecimal.ZERO,BigDecimal::add));
         var subtotal=importe(rep.add(o.manoObra())); var iva=importe(subtotal.multiply(o.porcentajeIva().movePointLeft(2)));
         int progreso=tareas.isEmpty()?0:(int)(tareas.stream().filter(Tarea::completada).count()*100/tareas.size());
-        return new Respuesta(Cabecera.desde(o),tareas,items,ordenes.fotos(id,o.tallerId()),progreso,rep,subtotal,iva,importe(subtotal.add(iva)));
+        var kilometrajeActual=vehiculos.buscar(o.vehiculoId(),o.tallerId(),false).orElseThrow().getKilometraje();
+        return new Respuesta(Cabecera.desde(o),tareas,items,ordenes.fotos(id,o.tallerId()),progreso,rep,subtotal,iva,importe(subtotal.add(iva)),kilometrajeActual);
     }
     @Transactional public Respuesta guardar(Long id,Solicitud s) {
         bloquearTaller();
@@ -212,6 +213,8 @@ public class OrdenTrabajoService {
         if(!service && (!s.aceite().isEmpty() || !s.filtros().isEmpty())) throw new DatosInvalidosException("Aceite y filtros corresponden a un trabajo de service.");
         var v=vehiculos.buscar(o.vehiculoId(),o.tallerId(),true).orElseThrow();
         // El cierre y el kilometraje del vehículo se confirman juntos.
+        if(v.getKilometraje()!=null && s.kilometraje()<v.getKilometraje())
+            throw new DatosInvalidosException("El kilometraje no puede ser menor al actual del vehículo ("+v.getKilometraje()+" km).");
         v.setKilometraje(s.kilometraje());v.setFechaModif(Instant.now());v.setUsuarioModificacionId(sesion.usuarioId());vehiculos.save(v);
         ordenes.cierre(id,o.tallerId(),s);ordenes.estado(id,o.tallerId(),sesion.usuarioId(),Estado.FINALIZADO,null);
         if(o.turnoId()!=null) turnos.estado(o.turnoId(),o.tallerId(),sesion.usuarioId(),Turno.Estado.FINALIZADO);

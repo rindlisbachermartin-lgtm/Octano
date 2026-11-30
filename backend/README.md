@@ -310,7 +310,7 @@ ADMIN gestiona repuestos, compatibilidades y movimientos manuales. ADMIN, RECEPC
 
 Alta/edición: `codigoOem`, `descripcion`, `marca`, `precioCosto`, `margen` y `stockMinimo`, todos obligatorios. El código se normaliza a mayúsculas y es único por taller, incluso si el repuesto está inactivo. El precio público se calcula como costo × (1 + margen/100), redondeado a dos decimales con HALF_UP. Importes y margen admiten dos decimales; existencias y cantidades admiten tres, usando BigDecimal y NUMERIC. Se permite costo y margen cero.
 
-El alta comienza con stock cero. El saldo inicial se registra como ENTRADA o AJUSTE. Enviar un campo stock en la edición no modifica existencias; cada cambio requiere un movimiento con `tipo`, `cantidad` y `motivo`:
+El alta comienza con stock cero. El saldo inicial se registra como ENTRADA o AJUSTE. Enviar un campo stock en la edición no modifica existencias; cada cambio requiere un movimiento con `tipo` y `cantidad`. El `motivo` es opcional (máximo 250 caracteres): si se omite, es nulo o queda vacío, se guarda `-`:
 
 - ENTRADA: suma una cantidad mayor que cero.
 - SALIDA: resta una cantidad mayor que cero y rechaza saldo insuficiente.

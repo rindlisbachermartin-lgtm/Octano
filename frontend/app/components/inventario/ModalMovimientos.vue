@@ -54,7 +54,7 @@ async function registrar() {
   enviado.value = true
   errorAlta.value = ''
   const headers = auth.authorization.value
-  if (!props.editable || !headers || guardando.value || cargando.value || !cantidadValida.value || !motivo.value.trim()) return
+  if (!props.editable || !headers || guardando.value || cargando.value || !cantidadValida.value) return
   guardando.value = true
   try {
     const movimiento = await apiRequest<Movimiento>(recurso, {
@@ -102,9 +102,8 @@ onMounted(() => cargar())
             <CommonFormatoInvalido v-if="(enviado || cantidad !== '') && !cantidadValida" />
           </label>
         </div>
-        <label>Motivo
+        <label>Motivo (opcional)
           <input v-model="motivo" maxlength="250" :disabled="guardando">
-          <CommonFormatoInvalido v-if="enviado && !motivo.trim()" />
         </label>
         <p v-if="errorAlta" role="alert">{{ errorAlta }}</p>
         <button type="submit" class="button primary" :disabled="guardando || cargando">Registrar movimiento</button>

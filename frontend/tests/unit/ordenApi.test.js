@@ -615,6 +615,47 @@ test('finaliza un service con sus datos de mantenimiento y muestra la orden cerr
   expect(boton(detalle, 'Finalizar orden')).toBeUndefined()
 })
 
+test.each([0, 20000])('el cierre respeta el kilometraje actual (%s) y permite conservarlo', async actual => {
+  $fetch.mockResolvedValueOnce(respuesta({ estado: 'EN_PROCESO', kilometraje: null }, { kilometrajeActual: actual }))
+    .mockResolvedValueOnce(respuesta({ estado: 'FINALIZADO', kilometraje: actual }, { kilometrajeActual: actual }))
+  const detalle = mount(Detalle, { props: { id: 90 }, global: { stubs: { CommonModalDialog: caja } } })
+  await flushPromises()
+  await boton(detalle, 'Finalizar orden').trigger('click')
+  const form = detalle.findAll('form').find(f => f.text().includes('Confirmar finalización'))
+  const input = form.get('input[type=number]')
+  expect(input.attributes('min')).toBe(String(actual))
+  if (actual > 0) {
+    await input.setValue(actual - 1)
+    await form.trigger('submit')
+    await flushPromises()
+    expect(detalle.get('[role=alert]').text()).toContain('menor al actual')
+    expect(input.element.value).toBe(String(actual - 1))
+    expect($fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
+    expect(detalle.find('.completion-dialog').exists()).toBe(true)
+  }
+  await input.setValue(actual)
+  await form.trigger('submit')
+  await flushPromises()
+  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ body: expect.objectContaining({ kilometraje: actual }) }))
+  expect(detalle.text()).toContain('Finalizado')
+})
+
+test('conserva el cierre abierto si el servidor detecta kilómetros más recientes', async () => {
+  $fetch.mockResolvedValueOnce(respuesta({ estado: 'EN_PROCESO' }, { kilometrajeActual: 20000 }))
+    .mockRejectedValueOnce({ statusCode: 400, data: { detail: 'El kilometraje no puede ser menor al actual del vehículo (21000 km).' } })
+  const detalle = mount(Detalle, { props: { id: 90 }, global: { stubs: { CommonModalDialog: caja } } })
+  await flushPromises()
+  await boton(detalle, 'Finalizar orden').trigger('click')
+  const form = detalle.findAll('form').find(f => f.text().includes('Confirmar finalización'))
+  await form.get('input[type=number]').setValue(20500)
+  await form.trigger('submit')
+  await flushPromises()
+  expect(detalle.get('[role=alert]').text()).toContain('21000 km')
+  expect(form.get('input[type=number]').element.value).toBe('20500')
+  expect(detalle.find('.completion-dialog').exists()).toBe(true)
+  expect(detalle.emitted('updated')).toBeUndefined()
+})
+
 test('la baja exige motivo y confirma el estado con la respuesta del servidor', async () => {
   $fetch.mockResolvedValueOnce(respuesta({ estado: 'EN_PROCESO' }))
     .mockResolvedValueOnce(respuesta({ estado: 'CANCELADO', motivoCancelacion: 'Cliente desiste' }))

@@ -84,7 +84,7 @@ async function iniciar() {
 
 async function finalizar() {
   try {
-    const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value)
+    const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value, detalle.value?.kilometrajeActual ?? null)
     if (await ejecutar('/finalizacion', 'POST', body)) finalizando.value = false
   } catch (err) { error.value = (err as Error).message }
 }
@@ -200,7 +200,7 @@ async function cargarFoto(event: Event) {
     </div>
     <form @keydown.enter="avanzarConEnter" @submit.prevent="finalizar">
       <fieldset class="form-fields completion-fields" :disabled="guardando">
-        <label>Kilometraje del vehículo<input v-model.number="trabajo.kilometraje" type="number" inputmode="numeric" min="0" step="1" required autofocus /></label>
+        <label>Kilometraje del vehículo<input v-model.number="trabajo.kilometraje" type="number" inputmode="numeric" :min="detalle?.kilometrajeActual ?? 0" max="9999999" step="1" required autofocus /><small v-if="detalle?.kilometrajeActual != null">Kilometraje actual: {{ detalle.kilometrajeActual.toLocaleString('es-AR') }} km</small></label>
         <template v-if="service">
           <label>Aceite utilizado<input v-model="trabajo.aceite" placeholder="Ej. Castrol Edge 5W-30" maxlength="120" required /></label>
           <fieldset><legend>Filtros reemplazados</legend><div class="completion-filters"><label v-for="(label, key) in filtrosOrden" :key="key"><input v-model="trabajo.filtros" type="checkbox" :value="key" />{{ label }}</label></div></fieldset>

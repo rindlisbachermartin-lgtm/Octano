@@ -203,6 +203,43 @@ class OrdenTrabajoApiTests {
         enviar(ruta(id)+"/cancelacion","{\"motivo\":\"Prueba\"}").andExpect(status().isBadRequest());
     }
 
+    @Test void noPermiteFinalizarConMenosKilometrosQueElVehiculoYAdmiteElMismoValor() throws Exception {
+        long id=orden("OTRO");
+        enviar(ruta(id)+"/inicio","").andExpect(status().isOk());
+        jdbc.update("UPDATE octano.vehiculo SET kilometraje=20000 WHERE id=?",vehiculo);
+        api.perform(put(ruta(id)+"/trabajo").header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kilometraje\":1000}")).andExpect(status().isOk());
+        consultar(id).andExpect(jsonPath("$.kilometrajeActual").value(20000))
+                .andExpect(jsonPath("$.orden.kilometraje").value(1000));
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":19999,\"filtros\":[]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("menor al actual")));
+        assertEquals(20000,jdbc.queryForObject("SELECT kilometraje FROM octano.vehiculo WHERE id=?",Integer.class,vehiculo));
+        consultar(id).andExpect(jsonPath("$.orden.estado").value("EN_PROCESO"))
+                .andExpect(jsonPath("$.orden.kilometraje").value(1000)).andExpect(jsonPath("$.orden.finFecha").isEmpty());
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":20000,\"filtros\":[]}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orden.estado").value("FINALIZADO"))
+                .andExpect(jsonPath("$.kilometrajeActual").value(20000));
+    }
+
+    @Test void alCerrarReleeLosKilometrosActualizadosPorOtraOrden() throws Exception {
+        long primera=orden("OTRO"), segunda=orden("OTRO");
+        enviar(ruta(primera)+"/inicio","").andExpect(status().isOk());
+        enviar(ruta(segunda)+"/inicio","").andExpect(status().isOk());
+        enviar(ruta(primera)+"/finalizacion","{\"kilometraje\":25000,\"filtros\":[]}").andExpect(status().isOk());
+        enviar(ruta(segunda)+"/finalizacion","{\"kilometraje\":24999,\"filtros\":[]}").andExpect(status().isBadRequest());
+        assertEquals(25000,jdbc.queryForObject("SELECT kilometraje FROM octano.vehiculo WHERE id=?",Integer.class,vehiculo));
+        consultar(segunda).andExpect(jsonPath("$.orden.estado").value("EN_PROCESO"));
+        enviar(ruta(segunda)+"/finalizacion","{\"kilometraje\":25100,\"filtros\":[]}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.kilometrajeActual").value(25100));
+    }
+
+    @Test void permiteCerrarConCeroSiElKilometrajeDelVehiculoEsDesconocido() throws Exception {
+        long id=orden("OTRO");
+        enviar(ruta(id)+"/inicio","").andExpect(status().isOk()).andExpect(jsonPath("$.kilometrajeActual").isEmpty());
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":0,\"filtros\":[]}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.kilometrajeActual").value(0));
+    }
+
     @Test void registraDiagnosticoYTareasSoloDuranteElTrabajo() throws Exception {
         // Las tareas completadas determinan el porcentaje de avance.
         long id=orden("OTRO");

@@ -63,7 +63,8 @@ public final class OrdenesDatos {
         }
     }
     public record Respuesta(Cabecera orden, List<Tarea> tareas, List<Item> items, List<Foto> fotos, int progreso,
-                            BigDecimal totalRepuestos, BigDecimal subtotal, BigDecimal montoIva, BigDecimal total) { }
+                            BigDecimal totalRepuestos, BigDecimal subtotal, BigDecimal montoIva, BigDecimal total,
+                            Integer kilometrajeActual) { }
     public record Pagina(List<Cabecera> contenido, int pagina, int tamano, long totalElementos, long totalPaginas) { }
     private static String limpiar(String s) { return s==null ? "" : s.strip(); }
 }

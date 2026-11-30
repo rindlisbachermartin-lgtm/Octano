@@ -203,7 +203,7 @@ class RepuestoApiTests {
         mover(id, "ENTRADA", "5");
         for (String body : new String[]{movimiento("SALIDA", "6"), movimiento("ENTRADA", "0"), movimiento("SALIDA", "-1"),
                 movimiento("AJUSTE", "5"), movimiento("ENTRADA", "0.0001"), movimiento("OTRO", "1"),
-                movimiento("ENTRADA", "1").replace("Prueba de stock", " "), "{}"}) {
+                movimiento("ENTRADA", "1").replace("Prueba de stock", "x".repeat(251)), "{}"}) {
             api.perform(post(ruta(id) + "/movimientos").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
                     .content(body)).andExpect(status().isBadRequest());
         }
@@ -213,6 +213,17 @@ class RepuestoApiTests {
         api.perform(post(ruta(id) + "/movimientos").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
                 .content(movimiento("ENTRADA", "999999999999.999"))).andExpect(status().isBadRequest());
         saldo(id, "5");
+    }
+
+    @Test void guardaGuionCuandoElMotivoSeOmiteEsNuloOVacio() throws Exception {
+        long id = repuesto();
+        for (String motivo : new String[]{"", ",\"motivo\":null", ",\"motivo\":\"\"", ",\"motivo\":\"   \""}) {
+            long movimiento = crear(ruta(id) + "/movimientos", "{\"tipo\":\"ENTRADA\",\"cantidad\":1" + motivo + "}");
+            api.perform(get(ruta(id) + "/movimientos/" + movimiento).header("Authorization", admin.bearer()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.motivo").value("-"));
+            assertEquals("-", jdbc.queryForObject("SELECT motivo FROM octano.movimiento_stock WHERE id = ?", String.class, movimiento));
+        }
+        saldo(id, "4");
     }
 
     @Test void validaLosDatosDelRepuestoYLaPaginacion() throws Exception {

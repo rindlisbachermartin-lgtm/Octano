@@ -10,8 +10,8 @@ public final class StockDatos {
     public enum Tipo { ENTRADA, SALIDA, AJUSTE }
     public record Solicitud(@NotNull Tipo tipo,
                             @NotNull @PositiveOrZero @Digits(integer = 12, fraction = 3) BigDecimal cantidad,
-                            @NotBlank @Size(max = 250) String motivo) {
-        public Solicitud { motivo = motivo == null ? null : motivo.strip(); }
+                            @Size(max = 250) String motivo) {
+        public Solicitud { motivo = motivo == null || motivo.isBlank() ? "-" : motivo.strip(); }
     }
     public record Movimiento(Long id, Tipo tipo, BigDecimal cantidad, BigDecimal variacion,
                               BigDecimal stockAnterior, BigDecimal stockPosterior, String motivo,
