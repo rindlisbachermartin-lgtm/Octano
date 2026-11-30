@@ -358,13 +358,13 @@ async function guardar() {
         <label>Mecánico asignado<select v-model="form.mecanicoId" required :disabled="cargando"><option value="" disabled>Seleccionar mecánico</option><option v-for="m in mecanicos" :key="m.id" :value="m.id">{{ m.nombre }} {{ m.apellido }}</option></select></label>
         <p v-if="!mecanico && !cargando && !mecanicos.length" class="muted">Necesitás un mecánico activo. Podés darlo de alta desde Personal.</p>
         </fieldset>
+        <CommonEditorRepuestos :key="form.vehiculoId" v-model="materiales" :parts="repuestosDisponibles" :min-quantity="0.001" :allow-custom="!mecanico" catalog-prices-readonly validate-stock />
+        <p class="muted">Los repuestos agregados se guardan al confirmar los cambios.</p>
         <div v-if="repuestosPresupuesto.length" class="budget-parts">
           <strong>Repuestos del presupuesto</strong>
           <TablaRepuestos :items="repuestosPresupuesto" />
           <p class="muted">Se copian al crear la orden con las cantidades y precios del presupuesto. Después podés ajustar las cantidades desde la OT.</p>
         </div>
-        <CommonEditorRepuestos :key="form.vehiculoId" v-model="materiales" :parts="repuestosDisponibles" :min-quantity="0.001" :allow-custom="!mecanico" catalog-prices-readonly validate-stock />
-        <p class="muted">Los repuestos agregados se guardan al confirmar los cambios.</p>
         <div v-if="detalle?.items.length" class="assigned-parts">
           <strong>Repuestos asignados</strong>
           <TablaRepuestos :items="detalle.items" :show-prices="!mecanico">
