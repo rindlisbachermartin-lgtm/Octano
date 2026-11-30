@@ -6,6 +6,10 @@ Los borradores comienzan como comprobantes internos tipo X. Al emitir, se asigna
 
 ## Recorrido que utiliza el frontend
 
+«Armar manualmente» de una OT consulta el detalle antes de abrir el formulario. El formulario se inicializa con sus renglones, cantidades, precios, mano de obra e IVA; la carga del catálogo solo completa las opciones y no reemplaza ese detalle. Si la consulta falla, no se abre un formulario vacío y se puede volver a intentar desde la tarjeta. Una respuesta pendiente se descarta al salir de la pantalla o cambiar de sesión.
+
+«Emitir factura» abre un resumen con el cliente, vehículo, repuestos, mano de obra e importes confirmados por la API. Desde una OT primero se crea un borrador; desde un borrador se consulta el existente. El usuario puede volver o editarlo, y solo «Confirmar emisión» envía la petición de emisión. Durante esa petición se bloquean confirmaciones repetidas y el cierre; un rechazo conserva el resumen y su error para reintentar.
+
 Se puede preparar un comprobante manual desde «Nuevo comprobante», con vehículo, concepto, materiales y mano de obra. El cliente se obtiene del vehículo y ambos deben estar activos. También se puede crear desde una orden FINALIZADO, con o sin presupuesto, copiando sus datos e importes. En ese caso se conserva el cliente que solicitó el trabajo, aunque el vehículo haya cambiado de titular.
 
 Cada orden admite como máximo un comprobante, incluso si todavía es borrador. Las órdenes finalizadas que aún no tienen comprobante se consultan en `ordenes-pendientes`. El filtro conPresupuesto permite alimentar las dos opciones de la sección «Sin emitir» del frontend.

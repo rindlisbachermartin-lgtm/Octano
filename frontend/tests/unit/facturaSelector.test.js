@@ -24,11 +24,11 @@ describe('factura manual desde una OT', () => {
     })
   })
   afterEach(() => Object.assign(globalThis, originales))
-  const montar = () => mount(Factura, { props: { open: false, orden }, global: { stubs: { CommonEditorRepuestos: EditorRepuestos, CommonBrandLogo: true } } })
+  const montar = () => mount(Factura, { props: { open: false, orden: null, comprobante: null }, global: { stubs: { CommonEditorRepuestos: EditorRepuestos, CommonBrandLogo: true } } })
 
   test('copia los renglones con sus cantidades y precios históricos, calcula el total y permite editarlos', async () => {
     const w = montar()
-    await w.setProps({ open: true })
+    await w.setProps({ open: true, orden })
     await flushPromises()
     const editor = w.findComponent(EditorRepuestos)
     expect(editor.props('modelValue')).toEqual([
@@ -49,7 +49,7 @@ describe('factura manual desde una OT', () => {
     $fetch.mockImplementation(url => url === '/api/ordenes-trabajo/90'
       ? Promise.reject({ statusCode: 503 }) : fetchAnterior(url))
     const w = montar()
-    await w.setProps({ open: true })
+    await w.setProps({ open: true, orden })
     await flushPromises()
     expect(w.get('[role=alert]').text()).toContain('No pudimos cargar los repuestos')
     expect(w.get('button[type=submit]').element.disabled).toBe(true)
@@ -64,7 +64,7 @@ describe('factura manual desde una OT', () => {
     $fetch.mockImplementation(url => url === '/api/ordenes-trabajo/90' ? pendiente
       : url === '/api/ordenes-trabajo/91' ? Promise.resolve({ items: [{ repuestoId: null, descripcion: 'OT nueva', cantidad: 1, precioUnitario: 50 }] }) : fetchAnterior(url))
     const w = montar()
-    await w.setProps({ open: true })
+    await w.setProps({ open: true, orden })
     await flushPromises()
     await w.setProps({ orden: { ...orden, ordenId: 91 } })
     await flushPromises()

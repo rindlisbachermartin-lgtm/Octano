@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { navigationRef } from '~/utils/navigationCache'
+import { navigationRef, apiRequest } from '~/utils/navigationCache'
+import type { DetalleOrdenApi } from '~/utils/ordenApi'
 import type { DatosCobro } from '~/composables/useComprobantes'
 import type { SolicitudComprobante } from '~/composables/useComprobantes'
 import type { ComprobanteResumenApi } from '~/utils/comprobanteApi'
@@ -17,7 +18,7 @@ import { estadosComprobante, fechaLabel, numeroComprobante, type ComprobanteApi,
 
 const { today } = useWorkshopDay()
 const { notify } = useWorkshopToast()
-const { workshopName } = useAuthApi()
+const { workshopName, authorization } = useAuthApi()
 const route = useRoute()
 const {
   cargando, error, todos, ordenesPendientes, cargandoOrdenes, errorOrdenes,
@@ -38,12 +39,17 @@ const debouncedCliente = useDebouncedValue(clienteFiltro)
 
 const visorOpen = ref(false)
 const comprobanteVisor = ref<ComprobanteApi | null>(null)
+const revisandoEmision = ref(false)
+const errorEmision = ref('')
 const pagoOpen = ref(false)
 const comprobantePago = ref<ComprobanteApi | null>(null)
 const manualOpen = ref(false)
 const ordenManual = ref<OrdenPendienteApi | null>(null)
 const comprobanteManual = ref<ComprobanteApi | null>(null)
+const detalleOrdenManual = ref<DetalleOrdenApi | null>(null)
 const ocupado = ref<number | 'nuevo' | null>(null)
+let consultaManual: AbortController | null = null
+onBeforeUnmount(() => consultaManual?.abort())
 
 const dinero = (valor: number) =>
   Number(valor || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -90,24 +96,42 @@ function totalOrden(orden: OrdenPendienteApi) {
 async function abrirDetalle(id: number) {
   try {
     comprobanteVisor.value = await obtener(id)
+    revisandoEmision.value = false
+    errorEmision.value = ''
     visorOpen.value = true
   } catch (err) {
     notify(authError(err, 'No pudimos cargar el comprobante.'))
   }
 }
 
-function abrirManual(orden: OrdenPendienteApi | null = null, comprobante: ComprobanteApi | null = null) {
-  ordenManual.value = orden
-  comprobanteManual.value = comprobante
-  manualOpen.value = true
+async function abrirManual(orden: OrdenPendienteApi | null = null, comprobante: ComprobanteApi | null = null) {
+  if (orden && ocupado.value !== null) return
+  consultaManual?.abort()
+  const controller = new AbortController()
+  consultaManual = controller
+  const headers = authorization.value
+  if (orden) ocupado.value = orden.ordenId
+  try {
+    const detalle = orden ? await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${orden.ordenId}`, { headers: headers ?? undefined, signal: controller.signal }) : null
+    if (controller.signal.aborted || authorization.value?.Authorization !== headers?.Authorization) return
+    ordenManual.value = orden
+    comprobanteManual.value = comprobante
+    detalleOrdenManual.value = detalle
+    manualOpen.value = true
+  } catch (err) {
+    if (!controller.signal.aborted) notify(authError(err, 'No pudimos cargar la OT. Intentá abrirla nuevamente.'))
+  } finally { if (orden) ocupado.value = null }
 }
 
 async function generarDesdeOrden(orden: OrdenPendienteApi) {
+  if (ocupado.value !== null) return
   ocupado.value = orden.ordenId
   try {
     const comprobante = await crearDesdeOrden(orden.ordenId)
-    notify(`Borrador ${numeroComprobante(comprobante)} generado desde la orden #${orden.ordenId}.`)
-    abrirManual(null, comprobante)
+    comprobanteVisor.value = comprobante
+    revisandoEmision.value = true
+    errorEmision.value = ''
+    visorOpen.value = true
   } catch (err) {
     notify(authError(err, 'No pudimos generar el comprobante.'))
   } finally {
@@ -157,6 +181,8 @@ async function confirmarPago(datos: DatosCobro) {
     pagoOpen.value = false
     notify(`Pago registrado. El comprobante ${numeroComprobante(comprobante)} tiene un saldo de ${dinero(comprobante.saldo)}.`)
     comprobanteVisor.value = comprobante
+    revisandoEmision.value = false
+    errorEmision.value = ''
     visorOpen.value = true
   } catch (err) {
     notify(authError(err, 'No pudimos registrar el pago.'))
@@ -166,14 +192,30 @@ async function confirmarPago(datos: DatosCobro) {
 }
 
 async function emitirComprobante(c: ComprobanteResumenApi) {
+  if (ocupado.value !== null) return
   ocupado.value = c.id
+  try {
+    comprobanteVisor.value = await obtener(c.id)
+    revisandoEmision.value = true
+    errorEmision.value = ''
+    visorOpen.value = true
+  } catch (err) { notify(authError(err, 'No pudimos cargar el resumen de la factura.')) }
+  finally { ocupado.value = null }
+}
+
+async function confirmarEmision() {
+  const c = comprobanteVisor.value
+  if (!revisandoEmision.value || !c || c.estado !== 'BORRADOR' || ocupado.value !== null) return
+  ocupado.value = c.id
+  errorEmision.value = ''
   try {
     const comprobante = await emitir(c.id)
     notify(`Factura ${comprobante.tipo} simulada ${numeroComprobante(comprobante)} emitida. CAE simulado: ${comprobante.caeSimulado}.`)
     comprobanteVisor.value = comprobante
+    revisandoEmision.value = false
     visorOpen.value = true
   } catch (err) {
-    notify(authError(err, 'No pudimos emitir el comprobante.'))
+    errorEmision.value = authError(err, 'No pudimos emitir el comprobante. Podés reintentar.')
   } finally {
     ocupado.value = null
   }
@@ -296,7 +338,7 @@ onMounted(async () => {
             <button type="button" class="button small primary" :disabled="ocupado === orden.ordenId" @click.stop="generarDesdeOrden(orden)">
               <Receipt :size="14" />Emitir factura
             </button>
-            <button type="button" class="button small btn-cobro" @click.stop="abrirManual(orden)">
+            <button type="button" class="button small btn-cobro" :disabled="ocupado !== null" @click.stop="abrirManual(orden)">
               <Pencil :size="14" />Armar manualmente
             </button>
           </div>
@@ -360,6 +402,7 @@ onMounted(async () => {
       :open="manualOpen"
       :orden="ordenManual"
       :comprobante="comprobanteManual"
+      :detalle-orden="detalleOrdenManual"
       @close="manualOpen = false"
       @guardar="guardarComprobante"
     />
@@ -375,7 +418,12 @@ onMounted(async () => {
     <FacturacionModalVisorComprobante
       :open="visorOpen"
       :comprobante="comprobanteVisor"
+      :confirmar-emision="revisandoEmision"
+      :busy="ocupado !== null"
+      :error="errorEmision"
       @close="visorOpen = false"
+      @confirm="confirmarEmision"
+      @edit="comprobanteVisor && editarBorrador(comprobanteVisor)"
     />
   </div>
 </template>

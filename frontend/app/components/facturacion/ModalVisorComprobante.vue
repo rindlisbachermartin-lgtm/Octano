@@ -4,9 +4,10 @@ import type { ComprobanteApi } from '~/utils/comprobanteApi'
 import { fechaLabel, medioPagoLabel, numeroComprobante, vehiculoLabel } from '~/utils/comprobanteApi'
 import { crearPdfComprobante } from '~/utils/comprobantePdf'
 
-const props = defineProps<{ open: boolean; comprobante: ComprobanteApi | null }>()
-const emit = defineEmits<{ (e: 'close'): void }>()
-useModalEscape(() => props.open, () => emit('close'))
+const props = defineProps<{ open: boolean; comprobante: ComprobanteApi | null; confirmarEmision?: boolean; busy?: boolean; error?: string }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'confirm'): void; (e: 'edit'): void }>()
+function cerrar() { if (!props.busy) emit('close') }
+useModalEscape(() => props.open, cerrar)
 
 const importe = (valor: number) => Number(valor || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pagos = computed(() => props.comprobante?.cobros ?? [])
@@ -28,13 +29,14 @@ function imprimir() {
 </script>
 
 <template>
-  <CommonModalDialog v-if="open && comprobante" class="dialog invoice-viewer-modal" @close="emit('close')">
+  <CommonModalDialog v-if="open && comprobante" class="dialog invoice-viewer-modal" @close="cerrar">
     <div class="dialog-header modal-top-toolbar">
-      <h2>{{ comprobante.estado === 'BORRADOR' ? 'Borrador' : 'Factura' }} {{ comprobante.tipo === 'X' ? 'simulada' : comprobante.tipo }} · {{ numero }}</h2>
+      <h2 v-if="confirmarEmision">Revisar factura antes de emitir</h2>
+      <h2 v-else>{{ comprobante.estado === 'BORRADOR' ? 'Borrador' : 'Factura' }} {{ comprobante.tipo === 'X' ? 'simulada' : comprobante.tipo }} · {{ numero }}</h2>
       <div class="toolbar-actions">
         <button type="button" class="button small outlined" @click="descargar"><Download :size="15" />Descargar</button>
         <button type="button" class="button small outlined" @click="imprimir"><Printer :size="15" />Imprimir</button>
-        <button type="button" class="icon-button" aria-label="Cerrar" @click="emit('close')"><X :size="18" /></button>
+        <button type="button" class="icon-button" aria-label="Cerrar" :disabled="busy" @click="cerrar"><X :size="18" /></button>
       </div>
     </div>
 
@@ -113,6 +115,12 @@ function imprimir() {
         </article>
       </CommonDocumentPreview>
     </div>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <footer v-if="confirmarEmision" class="modal-footer">
+      <button type="button" class="button" :disabled="busy" @click="cerrar">Volver</button>
+      <button type="button" class="button" :disabled="busy" @click="emit('edit')">Editar borrador</button>
+      <button type="button" class="button primary" :disabled="busy || comprobante.estado !== 'BORRADOR'" @click="emit('confirm')">{{ busy ? 'Emitiendo…' : 'Confirmar emisión' }}</button>
+    </footer>
   </CommonModalDialog>
 </template>
 

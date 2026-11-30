@@ -26,6 +26,7 @@ const props = defineProps<{
   open: boolean
   orden?: OrdenPendienteApi | null
   comprobante?: ComprobanteApi | null
+  detalleOrden?: DetalleOrdenApi | null
 }>()
 
 const emit = defineEmits<{
@@ -100,7 +101,7 @@ watch(() => [props.open, auth.authorization.value, vehiculoRepuestosId.value, pr
   cargandoRepuestos.value = true
   void (async () => {
     try {
-      if (props.orden && !props.comprobante) {
+      if (props.orden && !props.comprobante && !props.detalleOrden) {
         const detalle = await apiRequest<DetalleOrdenApi>(`/api/ordenes-trabajo/${props.orden.ordenId}`, { headers, signal: controller.signal })
         if (controller.signal.aborted) return
         form.value.items = detalle.items.map((item, index) => ({
@@ -201,14 +202,15 @@ watch([debouncedVehiculoSearch, clienteSeleccionado, () => props.open], async ([
   }
 })
 
-watch(() => [props.open, props.orden?.ordenId, props.comprobante?.id] as const, () => {
+watch(() => [props.open, props.orden?.ordenId, props.comprobante?.id, props.detalleOrden] as const, () => {
   if (!props.open) return
   const c = props.comprobante
+  const origen = c ?? props.detalleOrden?.orden
   form.value = {
-    descripcion: c?.descripcion ?? props.orden?.descripcion ?? '',
-    manoObra: Number(c?.manoObra ?? 0),
-    porcentajeIva: Number(c?.porcentajeIva ?? 21),
-    items: (c?.items ?? []).map((item, index): PartEditorItem => ({
+    descripcion: origen?.descripcion ?? props.orden?.descripcion ?? '',
+    manoObra: Number(origen?.manoObra ?? 0),
+    porcentajeIva: Number(origen?.porcentajeIva ?? 21),
+    items: (c?.items ?? props.detalleOrden?.items ?? []).map((item, index): PartEditorItem => ({
       key: index + 1,
       partId: item.repuestoId ?? 'custom',
       customName: item.descripcion,
