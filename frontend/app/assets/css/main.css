@@ -3263,12 +3263,17 @@ dialog[open],
     font-size: 11px;
   }
   .order-grid,
-  .orders-grid,
+  .orders-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
   .vehicle-grid {
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
-  .order-card,
+  .order-card {
+    padding: 22px;
+  }
   .vehicle-card {
     padding: 15px;
   }
@@ -3296,7 +3301,7 @@ dialog[open],
   .order-card footer {
     flex-wrap: wrap;
     gap: 10px;
-    font-size: 8px;
+    font-size: 12px;
   }
   .vehicle-illustration > span {
     font-size: 26px;
