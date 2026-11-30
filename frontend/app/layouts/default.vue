@@ -22,11 +22,13 @@ const logoutError = ref('')
 const sidebarCollapsed = ref(false)
 
 async function signOut() {
+  if (logoutPending.value) return
   logoutError.value = ''
   logoutPending.value = true
   try {
     await api.logout()
     settingsOpen.value = false
+    await navigateTo('/login', { replace: true })
   } catch {
     logoutError.value = 'No pudimos cerrar la sesión. Intentá de nuevo.'
   } finally {
