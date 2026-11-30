@@ -166,6 +166,36 @@ test('crea por API con un vehículo real y permite presupuesto solo de mano de o
   expect(wrapper.emitted('created')[0][0].total).toBe(138.13)
 })
 
+test('Service y Distribución autocompletan el detalle del presupuesto sin pisar una descripción propia', async () => {
+  const wrapper = await formulario()
+  await buscar(wrapper, '#presupuesto-cliente', 'Ana')
+  await wrapper.get('.target-result-item').trigger('click')
+  await wrapper.get('#presupuesto-vehiculo').trigger('focus')
+  await wrapper.get('.target-result-item').trigger('click')
+  const trabajo = campo(wrapper, 'Detalle del trabajo')
+  const seleccionar = nombre => wrapper.findAll('button').find(button => button.text() === nombre).trigger('click')
+  await seleccionar('Service')
+  expect(trabajo.element.value).toBe('Service de mantenimiento')
+  await seleccionar('Distribución')
+  expect(trabajo.element.value).toBe('Service de mantenimiento / Cambio de distribución')
+  await seleccionar('Service')
+  expect(trabajo.element.value).toBe('Cambio de distribución')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect($fetch).toHaveBeenCalledWith('/api/presupuestos', expect.objectContaining({ method: 'POST',
+    body: expect.objectContaining({ descripcion: 'Cambio de distribución', tiposTrabajo: ['DISTRIBUCION'] }),
+  }))
+  await trabajo.setValue('Reemplazar correa y bomba según revisión')
+  await seleccionar('Service')
+  expect(trabajo.element.value).toBe('Reemplazar correa y bomba según revisión')
+})
+
+test('cambiar tipos de un presupuesto existente conserva el detalle guardado', async () => {
+  const wrapper = await formulario(adaptarPresupuesto(presupuesto))
+  await wrapper.findAll('button').find(button => button.text() === 'Service').trigger('click')
+  expect(campo(wrapper, 'Detalle del trabajo').element.value).toBe('Revisar frenos')
+})
+
 test('permite buscar primero el vehículo, completa su cliente y limpia ambas elecciones con la cruz del cliente', async () => {
   const wrapper = await formulario()
   expect(wrapper.get('#presupuesto-vehiculo').element.disabled).toBe(false)
@@ -379,8 +409,8 @@ test('el filtro de estados usa botones segmentados y Anulado tiene la letra roja
   globalThis.$fetch = jest.fn((url, options = {}) => url === '/api/presupuestos'
     ? Promise.resolve({
         contenido: options.query?.estado === 'ANULADO'
-          ? [{ ...presupuesto, id: 22, estado: 'ANULADO' }]
-          : [presupuesto, { ...presupuesto, id: 21, estado: 'RECHAZADO' }],
+          ? [{ ...presupuesto, id: 22, estado: 'ANULADO' }, { ...presupuesto, id: 21, estado: 'RECHAZADO' }]
+          : [presupuesto],
         totalPaginas: 1, totalElementos: 2,
       })
     : Promise.resolve({}))
@@ -393,18 +423,54 @@ test('el filtro de estados usa botones segmentados y Anulado tiene la letra roja
   expect(wrapper.findAll('.toolbar-left-group .status-filters button').map(b => b.text().replace(/\d+$/, '').trim())).toEqual(['Pendientes', 'Aceptados', 'Todos'])
   expect(wrapper.find('.toolbar-left-group .list-view-switch').exists()).toBe(true)
   const badges = wrapper.findAll('.quote-card .badge')
+  expect(badges).toHaveLength(1)
   expect(badges[0].classes()).toContain('neutral')
-  expect(badges[1].classes()).toContain('anulado')
-  expect(badges[1].text()).toBe('Anulado')
   await wrapper.findAll('button').find(b => b.text().includes('Anulados')).trigger('click')
   await flushPromises()
-  expect(wrapper.get('.quote-card .badge').classes()).toContain('anulado')
-  expect(wrapper.get('.quote-card .badge').text()).toBe('Anulado')
+  expect(wrapper.findAll('.quote-card .badge')).toHaveLength(2)
+  for (const badge of wrapper.findAll('.quote-card .badge')) {
+    expect(badge.classes()).toContain('anulado')
+    expect(badge.text()).toBe('Anulado')
+  }
   await wrapper.findAll('button').find(b => b.text().includes('Activos')).trigger('click')
   await flushPromises()
   await wrapper.findAll('.status-filters button')[0].trigger('click')
   await flushPromises()
   expect(globalThis.$fetch).toHaveBeenLastCalledWith('/api/presupuestos', expect.objectContaining({ query: expect.objectContaining({ estado: 'PENDIENTE' }) }))
+})
+
+test('después de rechazar aparece en Anulados, tanto en tarjetas como en tabla', async () => {
+  let estado = 'PENDIENTE'
+  const original = $fetch
+  $fetch.mockImplementation((url, options = {}) => {
+    if (url === '/api/presupuestos/20/estado' && options.method === 'PATCH') {
+      estado = options.body.estado
+      return Promise.resolve({ ...presupuesto, estado })
+    }
+    if (url === '/api/presupuestos') {
+      const filtro = options.query?.estado
+      const visible = filtro === 'ANULADO' ? estado === 'RECHAZADO' : filtro ? estado === filtro : estado !== 'RECHAZADO'
+      return Promise.resolve({ contenido: visible ? [{ ...presupuesto, estado }] : [], totalPaginas: visible ? 1 : 0, totalElementos: visible ? 1 : 0 })
+    }
+    return original(url, options)
+  })
+  const wrapper = mount(Presupuestos, { global: { stubs: {
+    CommonModalDialog: { template: '<section><slot /></section>' },
+    PresupuestosModalPresupuesto: true, PresupuestosModalCompartirPresupuesto: true, AgendaModalTurno: true,
+  } } })
+  await flushPromises()
+  await wrapper.findAll('button').find(b => b.text() === 'Rechazar').trigger('click')
+  await wrapper.findAll('button').find(b => b.text() === 'Confirmar').trigger('click')
+  await flushPromises()
+  expect($fetch).toHaveBeenCalledWith('/api/presupuestos/20/estado', expect.objectContaining({ method: 'PATCH', body: { estado: 'RECHAZADO' } }))
+  expect(wrapper.findAll('.quote-card')).toHaveLength(0)
+  await wrapper.findAll('button').find(b => b.text().includes('Anulados')).trigger('click')
+  await flushPromises()
+  expect(wrapper.findAll('.quote-card')).toHaveLength(1)
+  expect(wrapper.get('.quote-card .badge').text()).toBe('Anulado')
+  await wrapper.get('[title="Ver en formato tabla"]').trigger('click')
+  expect(wrapper.findAll('.budget-table tbody tr')).toHaveLength(1)
+  expect(wrapper.get('.budget-table .badge').text()).toBe('Anulado')
 })
 
 test.each([['2099-12-31', true], ['2000-01-01', false]])('muestra fecha y hora solo para turno futuro %s', async (turnoFecha, visible) => {

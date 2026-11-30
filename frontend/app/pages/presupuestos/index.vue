@@ -169,11 +169,10 @@ watch(() => route.query.nuevo, (v) => {
   }
 })
 
-const archivedQuotes = computed(() =>
-  apiQuotes.value.filter(q => q.registro.estado === 'ANULADO')
-)
+const esAnulado = (q: PresupuestoConDatos) => ['RECHAZADO', 'ANULADO'].includes(q.registro.estado)
+const archivedQuotes = computed(() => apiQuotes.value.filter(esAnulado))
 const activeQuotes = computed(() =>
-  apiQuotes.value.filter(q => q.registro.estado !== 'ANULADO')
+  apiQuotes.value.filter(q => !esAnulado(q))
 )
 
 const filteredQuotes = computed(() =>

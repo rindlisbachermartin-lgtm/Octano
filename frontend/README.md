@@ -38,6 +38,8 @@ Jest ejecuta `tests/unit/**/*.test.js`. Los tests de `tests/otros/` se ejecutan 
 - Órdenes: creación, asignación de mecánico y puesto, checklist, diagnóstico, fotos, observaciones, consumo de repuestos compatibles, finalización y entrega.
 - Inventario: búsqueda, compatibilidad según el catálogo real, filtros de stock, altas y movimientos registrados en el servidor.
 - Presupuestos: cotización y conversión a orden.
+- En Presupuestos y OT, seleccionar Service o Distribución autocompleta el detalle del trabajo. Si se seleccionan ambos, combina las dos descripciones; solo actualiza texto vacío o igual al generado para la selección anterior, conservando las descripciones personalizadas, incluidas las cargadas desde la API.
+- El apartado Anulados de Presupuestos reúne tanto `RECHAZADO` como `ANULADO`, en tarjetas y tabla. Ambos se excluyen de Activos; se conserva el estado original de cada presupuesto en la API.
 - Los buscadores de repuestos de órdenes, presupuestos y facturación consultan la API con el vehículo seleccionado: ofrecen repuestos de uso general y compatibles por modelo/versión. Al cambiar de vehículo descartan el catálogo pendiente. Los renglones históricos de presupuestos y comprobantes se conservan sin agregarse a las nuevas sugerencias si ya no son compatibles.
 - Facturación: comprobantes internos conectados a la API, pagos parciales o totales, saldos y PDF sin validez fiscal.
 

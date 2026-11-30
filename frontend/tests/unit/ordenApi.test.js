@@ -263,6 +263,145 @@ test('el detalle muestra los importes confirmados por la API y los oculta al mec
   expect(detalle.findComponent(ResumenImportes).exists()).toBe(false)
 })
 
+const presupuestoConRepuestos = {
+  id: 63, descripcion: 'Service presupuestado', estado: 'ACEPTADO', ordenId: null, turnoId: null,
+  manoObra: 100, porcentajeIva: 21, totalRepuestos: 250, tiposTrabajo: ['SERVICE'],
+  items: [
+    { renglon: 1, repuestoId: 8, codigoOem: 'ACE-8', descripcion: 'Aceite presupuestado', cantidad: 1.5, precioUnitario: 100, subtotal: 150 },
+    { renglon: 2, repuestoId: null, codigoOem: null, descripcion: 'Abrazadera manual', cantidad: 2, precioUnitario: 50, subtotal: 100 },
+  ],
+}
+
+async function nuevaOrdenConPresupuestos(overrides = {}) {
+  $fetch.mockImplementation((url, options = {}) => {
+    if (overrides[url]) return overrides[url](options)
+    if (url === '/api/mecanicos') return Promise.resolve([{ id: 7, nombre: 'María', apellido: 'López' }])
+    if (url === '/api/vehiculos') return Promise.resolve({ contenido: [{ id: 34, patente: 'ABC123', marca: 'Toyota', modelo: 'Hilux' }], totalPaginas: 1 })
+    if (url === '/api/repuestos') return Promise.resolve({ contenido: [
+      { id: 8, descripcion: 'Aceite vigente', activo: true, precioPublico: 999, stock: 10 },
+      { id: 9, descripcion: 'Filtro adicional', activo: true, precioPublico: 10, stock: 10 },
+    ], totalPaginas: 1 })
+    if (url === '/api/presupuestos') return Promise.resolve({ contenido: [presupuestoConRepuestos,
+      { ...presupuestoConRepuestos, id: 64, descripcion: 'Otro presupuesto' }], totalPaginas: 1 })
+    if (url === '/api/presupuestos/63') return Promise.resolve(presupuestoConRepuestos)
+    if (url === '/api/presupuestos/64') return Promise.resolve({ ...presupuestoConRepuestos, id: 64, totalRepuestos: 10,
+      items: [{ renglon: 1, repuestoId: 9, descripcion: 'Filtro del segundo presupuesto', cantidad: 1, precioUnitario: 10, subtotal: 10 }] })
+    return Promise.resolve(respuesta({ presupuestoId: 63 }))
+  })
+  const form = mount(Formulario, { props: { orden: null }, global: { components: { CommonEditorRepuestos: EditorRepuestos } } })
+  await flushPromises()
+  await form.get('[aria-label="Buscar vehículo para la orden"]').setValue('ABC123')
+  await flushPromises()
+  await form.get('.vehicle-result').trigger('click')
+  await flushPromises()
+  return form
+}
+
+test('Service y Distribución autocompletan el detalle de la OT y conservan lo editado a mano', async () => {
+  const form = await nuevaOrdenConPresupuestos()
+  const description = form.get('input[maxlength="2000"]')
+  await boton(form, 'Service').trigger('click')
+  expect(description.element.value).toBe('Service de mantenimiento')
+  await boton(form, 'Distribución').trigger('click')
+  expect(description.element.value).toBe('Service de mantenimiento / Cambio de distribución')
+  await boton(form, 'Service').trigger('click')
+  expect(description.element.value).toBe('Cambio de distribución')
+  await form.findAll('select')[1].setValue(7)
+  await form.get('form').trigger('submit')
+  expect(form.get('.preview-details').text()).toContain('Cambio de distribución')
+  await form.get('form').trigger('submit')
+  await flushPromises()
+  expect($fetch).toHaveBeenCalledWith('/api/ordenes-trabajo', expect.objectContaining({ method: 'POST',
+    body: expect.objectContaining({ descripcion: 'Cambio de distribución', tiposTrabajo: ['DISTRIBUCION'] }),
+  }))
+  await boton(form, 'Volver a editar').trigger('click')
+  await description.setValue('Reemplazar correa y revisar bomba')
+  await boton(form, 'Service').trigger('click')
+  expect(description.element.value).toBe('Reemplazar correa y revisar bomba')
+})
+
+test('agregar un tipo en una OT con presupuesto conserva la descripción presupuestada', async () => {
+  const form = await nuevaOrdenConPresupuestos()
+  await form.findAll('select')[0].setValue(63)
+  await flushPromises()
+  await boton(form, 'Distribución').trigger('click')
+  expect(form.get('input[maxlength="2000"]').element.value).toBe('Service presupuestado')
+})
+
+test.each([false, true])('carga renglones del presupuesto con su precio histórico y envía solo adicionales (%s)', async additional => {
+  const form = await nuevaOrdenConPresupuestos()
+  await form.findAll('select')[0].setValue(63)
+  await flushPromises()
+  const rows = form.get('.budget-parts').findAll('tbody tr')
+  expect(rows).toHaveLength(2)
+  expect(rows[0].text()).toContain('ACE-8')
+  expect(rows[0].text()).toContain('Aceite presupuestado')
+  expect(rows[0].text()).toContain('1,5')
+  expect(rows[0].text()).toContain(useHelpers().money(100))
+  expect(rows[0].text()).not.toContain(useHelpers().money(999))
+  expect(rows[1].text()).toContain('Abrazadera manual')
+  expect(form.getComponent(EditorRepuestos).props('parts').map(p => p.id)).toEqual([9])
+  if (additional) form.getComponent(EditorRepuestos).vm.$emit('update:modelValue', [
+    { key: 1, partId: 9, customName: '', searchQuery: 'Filtro adicional', quantity: 2, unitPrice: 10 },
+  ])
+  await form.findAll('select')[1].setValue(7)
+  await form.get('form').trigger('submit')
+  expect(form.get('.order-preview .budget-parts').text()).toContain('Aceite presupuestado')
+  expect(form.get('.order-preview .budget-parts').text()).toContain('Abrazadera manual')
+  expect(form.getComponent(ResumenImportes).props('repuestos')).toBe(additional ? 270 : 250)
+  await form.get('form').trigger('submit')
+  await flushPromises()
+  expect($fetch).toHaveBeenCalledWith('/api/ordenes-trabajo', expect.objectContaining({ method: 'POST',
+    body: expect.objectContaining({ presupuestoId: 63, items: additional ? [{ repuestoId: 9, cantidad: 2 }] : [] }),
+  }))
+  expect(form.emitted('saved')).toHaveLength(1)
+})
+
+test('cambiar o quitar el presupuesto reemplaza sus renglones sin borrar los adicionales', async () => {
+  const form = await nuevaOrdenConPresupuestos()
+  await form.findAll('select')[0].setValue(63)
+  await flushPromises()
+  const extra = [{ key: 1, partId: 'custom', customName: 'Adicional del borrador', searchQuery: 'Personalizado', quantity: 1, unitPrice: 5 }]
+  form.getComponent(EditorRepuestos).vm.$emit('update:modelValue', extra)
+  await form.findAll('select')[0].setValue(64)
+  await flushPromises()
+  expect(form.get('.budget-parts').text()).toContain('Filtro del segundo presupuesto')
+  expect(form.get('.budget-parts').text()).not.toContain('Aceite presupuestado')
+  expect(form.getComponent(EditorRepuestos).props('modelValue')).toEqual(extra)
+  expect(form.getComponent(EditorRepuestos).props('parts').map(p => p.id)).toEqual([8])
+  await form.findAll('select')[0].setValue('')
+  await flushPromises()
+  expect(form.find('.budget-parts').exists()).toBe(false)
+  expect(form.getComponent(EditorRepuestos).props('modelValue')).toEqual(extra)
+  expect(form.getComponent(EditorRepuestos).props('parts').map(p => p.id)).toEqual([8, 9])
+})
+
+test('un adicional anterior que ya está presupuestado se conserva y bloquea el duplicado', async () => {
+  const form = await nuevaOrdenConPresupuestos()
+  const extra = [{ key: 1, partId: 8, customName: '', searchQuery: 'Aceite vigente', quantity: 1, unitPrice: 999 }]
+  form.getComponent(EditorRepuestos).vm.$emit('update:modelValue', extra)
+  await form.findAll('select')[0].setValue(63)
+  await flushPromises()
+  await form.findAll('select')[1].setValue(7)
+  await form.get('form').trigger('submit')
+  expect(form.get('[role="alert"]').text()).toContain('ya está incluido en el presupuesto')
+  expect(form.getComponent(EditorRepuestos).props('modelValue')).toEqual(extra)
+  expect(form.find('.order-preview').exists()).toBe(false)
+  expect($fetch.mock.calls.some(([url, options]) => url === '/api/ordenes-trabajo' && options?.method === 'POST')).toBe(false)
+})
+
+test('quitar el vehículo descarta un presupuesto pendiente aunque su respuesta llegue tarde', async () => {
+  let finish
+  const form = await nuevaOrdenConPresupuestos({ '/api/presupuestos/63': () => new Promise(resolve => { finish = resolve }) })
+  await form.findAll('select')[0].setValue(63)
+  await flushPromises()
+  await form.get('[aria-label="Quitar vehículo seleccionado"]').trigger('click')
+  finish(presupuestoConRepuestos)
+  await flushPromises()
+  expect(form.find('.budget-parts').exists()).toBe(false)
+  expect(form.text()).not.toContain('Aceite presupuestado')
+})
+
 test('crear una orden envía los materiales juntos y conserva el borrador ante un rechazo', async () => {
   let fallar = true
   $fetch.mockImplementation((url, options = {}) => {

@@ -149,6 +149,8 @@ test('la ficha pública consulta sin JWT, conserva cero km y filtros vacíos', a
   expect($fetch).toHaveBeenCalledWith('/api/publico/qr/OCT-1000', expect.not.objectContaining({ headers: expect.anything() }))
   expect(w.text()).toContain('0 km')
   expect(w.text()).toContain('No se informaron filtros')
+  expect(w.get('[aria-label="Logo de Toyota"]').attributes('role')).toBe('img')
+  expect(w.text()).toContain('Sin cambio de distribución registrado')
   expect(w.text()).not.toContain('DATO PRIVADO')
   expect(w.find('a[href*="/ficha/"]').exists()).toBe(false)
 })

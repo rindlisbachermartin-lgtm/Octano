@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
+import { autocompletarDetalleTrabajo } from '~/utils/workDescription'
 import { useBusquedaTitulares } from '~/composables/useBusquedaTitulares'
 import type { Budget } from '~/types'
 import type { PresupuestoConDatos } from '~/utils/presupuestoApi'
@@ -76,7 +77,9 @@ const availableWorkTypes = [
 
 function toggleWork(value: string) {
   const selected = form.value.serviceTypes
-  form.value.serviceTypes = selected.includes(value) ? selected.filter(type => type !== value) : [...selected, value]
+  const next = selected.includes(value) ? selected.filter(type => type !== value) : [...selected, value]
+  form.value.description = autocompletarDetalleTrabajo(form.value.description, selected, next)
+  form.value.serviceTypes = next
 }
 
 const selectedVehicle = computed(() =>

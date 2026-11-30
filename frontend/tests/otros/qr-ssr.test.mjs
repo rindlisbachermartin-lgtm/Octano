@@ -40,7 +40,7 @@ test('la ficha y sus estados llegan en el HTML inicial, sin JavaScript ni sesió
     }
     assert.ok(ready, logs)
     for (const [code, expected] of [
-      ['ASIGNADO', ['SSR123', 'Taller SSR', '0 km', '5W30 SSR']],
+      ['ASIGNADO', ['SSR123', 'Taller SSR', '0 km', '5W30 SSR', 'Logo de Toyota', 'Sin cambio de distribución registrado']],
       ['DISPONIBLE', ['QR pendiente de asignación']],
       ['INUTILIZADO', ['Código QR inutilizado']],
       ['NO-EXISTE', ['Código QR no registrado']],

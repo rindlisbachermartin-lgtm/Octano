@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { apiRequest } from '~/utils/navigationCache'
 import { avanzarConEnter } from '~/utils/formKeyboard'
+import { autocompletarDetalleTrabajo } from '~/utils/workDescription'
 import { X, Search, Check, Camera, ImagePlus, Trash2 } from '@lucide/vue'
 import { prepareOrderPhoto } from '~/utils/orderPhoto'
 import { authError } from '~/composables/useAuthApi'
 import type { VehiculoApi } from '~/utils/vehiculoApi'
 import { adaptarRepuesto, type RepuestoApi } from '~/utils/repuestoApi'
-import { paginasPresupuestos } from '~/utils/presupuestoApi'
+import { paginasPresupuestos, type PresupuestoApi } from '~/utils/presupuestoApi'
 import type { Part } from '~/types'
 import type { PartEditorItem } from '~/types/partEditor'
 import { vehicleLabel } from '~/utils/vehicleDisplay'
@@ -49,7 +50,7 @@ const errorBusqueda = ref('')
 const paginaVehiculos = ref(0)
 const paginasVehiculos = ref(0)
 interface Presupuesto { id: number; descripcion: string; estado: string; ordenId: number | null }
-interface DetallePresupuesto extends Presupuesto { turnoId: number | null; manoObra: number; porcentajeIva: number; tiposTrabajo: TipoTrabajoOrden[]; totalRepuestos: number }
+interface DetallePresupuesto extends Presupuesto { turnoId: number | null; manoObra: number; porcentajeIva: number; tiposTrabajo: TipoTrabajoOrden[]; totalRepuestos: number; items: PresupuestoApi['items'] }
 const presupuestoDetalle = ref<DetallePresupuesto | null>(null)
 const presupuestos = ref<Presupuesto[]>([])
 const errorPresupuesto = ref('')
@@ -64,8 +65,17 @@ const form = reactive({
   manoObra: props.orden?.manoObra ?? 0,
   porcentajeIva: props.orden?.porcentajeIva ?? 21,
 })
+function toggleWork(tipo: TipoTrabajoOrden) {
+  const next = form.tiposTrabajo.includes(tipo) ? form.tiposTrabajo.filter(t => t !== tipo) : [...form.tiposTrabajo, tipo]
+  form.descripcion = autocompletarDetalleTrabajo(form.descripcion, form.tiposTrabajo, next)
+  form.tiposTrabajo = next
+}
 const vinculado = computed(() => Boolean(form.presupuestoId))
-const repuestosDisponibles = computed(() => catalogo.value.filter(p => !detalle.value?.items.some(i => i.repuestoId === p.id)))
+const repuestosPresupuesto = computed<DetalleOrdenApi['items']>(() => (presupuestoDetalle.value?.items ?? []).map(i => ({
+  ...i, id: i.renglon, codigoOem: i.codigoOem ?? null, presupuestado: true, consumido: false,
+})))
+const repuestosDisponibles = computed(() => catalogo.value.filter(p =>
+  !detalle.value?.items.some(i => i.repuestoId === p.id) && !repuestosPresupuesto.value.some(i => i.repuestoId === p.id)))
 const redondear = (importe: number) => Math.round((importe + Number.EPSILON) * 100) / 100
 const totalRepuestos = computed(() => redondear((detalle.value?.totalRepuestos ?? presupuestoDetalle.value?.totalRepuestos ?? 0)
   + materiales.value.reduce((sum, i) => sum + redondear(Number(i.quantity || 0) * Number(i.unitPrice || 0)), 0)))
@@ -251,6 +261,11 @@ async function guardar() {
     return
   }
   if (errorMateriales.value) { error.value = errorMateriales.value; return }
+  const repetido = repuestosPresupuesto.value.find(i => i.repuestoId !== null && materiales.value.some(m => m.partId === i.repuestoId))
+  if (repetido) {
+    error.value = `${repetido.descripcion} ya está incluido en el presupuesto. Quitalo de los repuestos adicionales.`
+    return
+  }
   if (materiales.value.some(i => !Number.isFinite(i.quantity) || i.quantity < 0.001 || i.quantity > 999999999999.999 || !Number.isFinite(i.unitPrice) || i.unitPrice < 0 || i.unitPrice > 999999999999.99 || (i.partId === 'custom' && (!i.customName.trim() || i.customName.trim().length > 250)))) {
     error.value = 'Revisá las cantidades, precios y descripciones de los repuestos.'; return
   }
@@ -303,7 +318,8 @@ async function guardar() {
           <div><dt>Presupuesto</dt><dd>{{ form.presupuestoId ? `#${form.presupuestoId}` : 'Sin presupuesto' }}</dd></div>
           <div><dt>Indicaciones del administrador para el mecánico</dt><dd>{{ form.indicaciones.trim() || 'Sin observaciones' }}</dd></div>
         </dl>
-        <div v-if="materiales.length"><strong>Repuestos asignados</strong><ul><li v-for="i in materiales" :key="i.key">{{ i.quantity }} × {{ i.customName || i.searchQuery }} · {{ money(i.quantity * i.unitPrice) }}</li></ul></div>
+        <div v-if="repuestosPresupuesto.length" class="budget-parts"><strong>Repuestos del presupuesto</strong><TablaRepuestos :items="repuestosPresupuesto" /></div>
+        <div v-if="materiales.length"><strong>Repuestos adicionales</strong><ul><li v-for="i in materiales" :key="i.key">{{ i.quantity }} × {{ i.customName || i.searchQuery }} · {{ money(i.quantity * i.unitPrice) }}</li></ul></div>
         <ResumenImportes :repuestos="totalRepuestos" :mano-obra="Number(form.manoObra || 0)" :subtotal="subtotal" :porcentaje-iva="Number(form.porcentajeIva || 0)" :iva="montoIva" :total="total" estimado />
         <p class="muted">El mecánico registra y actualiza el kilometraje desde su vista.</p>
       </div>
@@ -332,7 +348,7 @@ async function guardar() {
             <button v-for="(label, key) in tiposTrabajoOrden" :key="key" type="button" class="button"
               :class="{ primary: form.tiposTrabajo.includes(key) }"
               :aria-pressed="form.tiposTrabajo.includes(key)"
-              @click="form.tiposTrabajo = form.tiposTrabajo.includes(key) ? form.tiposTrabajo.filter(t => t !== key) : [...form.tiposTrabajo, key]">
+              @click="toggleWork(key)">
               {{ label }}
             </button>
           </div>
@@ -342,6 +358,11 @@ async function guardar() {
         <label>Mecánico asignado<select v-model="form.mecanicoId" required :disabled="cargando"><option value="" disabled>Seleccionar mecánico</option><option v-for="m in mecanicos" :key="m.id" :value="m.id">{{ m.nombre }} {{ m.apellido }}</option></select></label>
         <p v-if="!mecanico && !cargando && !mecanicos.length" class="muted">Necesitás un mecánico activo. Podés darlo de alta desde Personal.</p>
         </fieldset>
+        <div v-if="repuestosPresupuesto.length" class="budget-parts">
+          <strong>Repuestos del presupuesto</strong>
+          <TablaRepuestos :items="repuestosPresupuesto" />
+          <p class="muted">Se copian al crear la orden con las cantidades y precios del presupuesto. Después podés ajustar las cantidades desde la OT.</p>
+        </div>
         <CommonEditorRepuestos :key="form.vehiculoId" v-model="materiales" :parts="repuestosDisponibles" :min-quantity="0.001" :allow-custom="!mecanico" catalog-prices-readonly validate-stock />
         <p class="muted">Los repuestos agregados se guardan al confirmar los cambios.</p>
         <div v-if="detalle?.items.length" class="assigned-parts">

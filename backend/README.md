@@ -260,6 +260,8 @@ Las pruebas verifican altas y ediciones, búsqueda y paginación, validaciones, 
 
 ## Catálogo propio y Vehículos
 
+Para copiar únicamente el catálogo local a una base nueva (por ejemplo Neon), ejecutar desde `backend/`: `powershell -NoProfile -File .\scripts\exportar-catalogo.ps1`. Lee `octano` en `127.0.0.1:5432`, usando las credenciales locales existentes, y genera un SQL en `tmp/` de la raíz sin exponer contraseñas. Ejecutar ese archivo en el editor SQL del destino y comprobar los conteos de `octano.marca`, `octano.modelo` y `octano.version_vehiculo`. La importación conserva filas existentes, resuelve relaciones por nombre y omite duplicados; no copia clientes ni vehículos. No sustituye la aplicación previa de las migraciones de Flyway.
+
 El catálogo de marcas, modelos y versiones es común a los talleres; no contiene clientes ni vehículos. No se conecta con FRAM ni se carga información automáticamente. Los talleres, incluido ADMIN, solo pueden consultarlo. No hay altas, ediciones ni borrados por la API; su mantenimiento se realiza de manera centralizada mediante importaciones controladas. Así un taller no publica opciones nuevas para los demás.
 
 | Método | Ruta | Operación |

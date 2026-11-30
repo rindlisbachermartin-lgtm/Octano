@@ -47,6 +47,7 @@ export interface PresupuestoApi extends PresupuestoResumenApi {
   items: {
     renglon: number
     repuestoId: number | null
+    codigoOem?: string | null
     descripcion: string
     cantidad: number
     precioUnitario: number
