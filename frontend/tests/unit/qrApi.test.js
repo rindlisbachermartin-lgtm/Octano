@@ -168,7 +168,7 @@ test('la ficha muestra los próximos kilometrajes confirmados y usa el mismo des
   expect(w.findAll('details > summary .dropdown-chevron')).toHaveLength(2)
   expect(w.findAll('details').every(d => !d.element.open)).toBe(true)
   const lista = w.findAll('details')[1].get('ul.service-filters')
-  expect(lista.findAll('li').map(li => li.text())).toEqual(['Correa dentada', 'Tensores', 'Rodamiento', 'Agua destilada', 'Refrigerante', 'Correa poli V'])
+  expect(lista.findAll('li').map(li => li.text())).toEqual(['Correa dentada', 'Tensores', 'Rodamientos', 'Agua destilada', 'Refrigerante', 'Correa poli V'])
 })
 
 test.each(['DISPONIBLE', 'INUTILIZADO'])('una etiqueta %s no expone datos antiguos de un vehículo', async estado => {

@@ -40,7 +40,7 @@ El historial de mantenimiento se obtiene filtrando órdenes finalizadas por veh�
 
 ### Próximos mantenimientos
 
-El cierre de DISTRIBUCION permite marcar componentes reemplazados igual que los filtros del service: correa dentada, tensores, rodamiento, agua destilada, refrigerante y correa poli V. `componentesDistribucion` acepta los códigos `CORREA_DENTADA`, `TENSORES`, `RODAMIENTO`, `AGUA_DESTILADA`, `REFRIGERANTE` y `CORREA_POLI_V`; es opcional, admite lista vacía y no se permite una selección en trabajos sin DISTRIBUCION. El servidor valida el catálogo y guarda la selección sin duplicados junto con el cierre. V26 incorpora el arreglo con restricciones; las órdenes históricas quedan con una lista vacía.
+El cierre de DISTRIBUCION permite marcar componentes reemplazados igual que los filtros del service: correa dentada, tensores, rodamientos, agua destilada, refrigerante y correa poli V. `componentesDistribucion` acepta los códigos `CORREA_DENTADA`, `TENSORES`, `RODAMIENTO`, `AGUA_DESTILADA`, `REFRIGERANTE` y `CORREA_POLI_V`; es opcional, admite lista vacía y no se permite una selección en trabajos sin DISTRIBUCION. El servidor valida el catálogo y guarda la selección sin duplicados junto con el cierre. V26 incorpora el arreglo con restricciones; las órdenes históricas quedan con una lista vacía.
 
 Al cerrar una OT con SERVICE, `intervaloServiceKm` es obligatorio; con DISTRIBUCION, se exige `intervaloDistribucionKm`. El mecánico indica **en cuántos kilómetros** corresponde repetir cada mantenimiento, con un entero mayor que cero. Si incluye ambos trabajos, se requieren ambos intervalos. El servidor rechaza intervalos de tipos no realizados y sumas superiores a 9999999 km.
 

@@ -8,7 +8,7 @@ export const filtrosOrden = { ACEITE: 'Filtro de aceite', AIRE: 'Filtro de aire'
 export type EstadoOrden = keyof typeof estadosOrden
 export type TipoTrabajoOrden = keyof typeof tiposTrabajoOrden
 export type FiltroOrden = keyof typeof filtrosOrden
-export const componentesDistribucionOrden = { CORREA_DENTADA: 'Correa dentada', TENSORES: 'Tensores', RODAMIENTO: 'Rodamiento', AGUA_DESTILADA: 'Agua destilada', REFRIGERANTE: 'Refrigerante', CORREA_POLI_V: 'Correa poli V' } as const
+export const componentesDistribucionOrden = { CORREA_DENTADA: 'Correa dentada', TENSORES: 'Tensores', RODAMIENTO: 'Rodamientos', AGUA_DESTILADA: 'Agua destilada', REFRIGERANTE: 'Refrigerante', CORREA_POLI_V: 'Correa poli V' } as const
 export type ComponenteDistribucionOrden = keyof typeof componentesDistribucionOrden
 
 export interface OrdenApi {
