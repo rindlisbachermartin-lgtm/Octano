@@ -139,6 +139,8 @@ public class OrdenTrabajoService {
             if(ordenes.presupuestoUtilizado(p.id(),sesion.tallerId(),id)) throw new DatosInvalidosException("El presupuesto ya tiene una orden activa.");
             if(id==null && presupuestos.turnoActivo(p.id(),sesion.tallerId(),null).isPresent()) throw new DatosInvalidosException("El presupuesto tiene un turno: utilizá la orden de ese turno.");
             if(id==null) validarStockPresupuesto(p.id());
+            if(id==null && p.estado()==Presupuesto.Estado.PENDIENTE)
+                presupuestos.estado(p.id(),sesion.tallerId(),sesion.usuarioId(),Presupuesto.Estado.ACEPTADO);
             manoObra=p.manoObra(); iva=p.porcentajeIva();
             var tipos=java.util.stream.Stream.concat(p.tiposTrabajo().stream(),s.tiposTrabajo().stream()).distinct().toList();
             s=new Solicitud(s.vehiculoId(),s.presupuestoId(),s.mecanicoId(),s.descripcion(),tipos,s.indicaciones(),s.manoObra(),s.porcentajeIva(),s.items());

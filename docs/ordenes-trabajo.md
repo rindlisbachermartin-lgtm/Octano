@@ -4,6 +4,8 @@ Implementación JDBC, sin ORM, organizada en `ordenes/controller`, `service`, `r
 
 ## Interfaz conectada
 
+Crear una OT directa desde un presupuesto PENDIENTE lo pasa a ACEPTADO en la misma transacción, con auditoría de la sesión, igual que al agendar un turno. Si falla cualquier validación de la orden o sus repuestos, se revierte también la aceptación. Un presupuesto previamente aceptado conserva su auditoría de aceptación; editar o cancelar la OT no lo devuelve a pendiente. V27 regulariza los presupuestos históricos pendientes con una OT no cancelada del mismo taller, conservando sus importes y auditoría original.
+
 Con una sesión real, `/ordenes` conserva la presentación de la rama `frontend`: resumen mensual de órdenes, services, distribuciones y otros trabajos, filtros por estado y vistas de tarjetas o tabla. Los contadores consultan todas las páginas del mes de creación en Argentina y no dependen de la búsqueda ni del estado seleccionado. El detalle mantiene el diseño anterior, con paneles negros para trabajo, aceite y filtros, y sin apartado de tareas. La vista previa incluye el resumen de repuestos, mano de obra, subtotal, IVA y total antes de confirmar.
 
 El detalle muestra los repuestos en una tabla de solo lectura, con código, descripción, cantidad, precio unitario y subtotal. Para agregar, cambiar cantidades o quitar materiales se usa Editar. Los cambios de cantidades y las eliminaciones se guardan con sus botones dentro de esa pantalla y toman la respuesta confirmada de la API. El mecánico solo aumenta cantidades o agrega repuestos de catálogo; no puede devolver materiales ni agregar conceptos personalizados. En una orden en espera, el pie muestra Dar de baja, Editar e Iniciar según los permisos; se cierra desde la X del encabezado.

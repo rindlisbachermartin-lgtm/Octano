@@ -284,10 +284,14 @@ class PresupuestoApiTests {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("stock suficiente")));
         assertEquals(0L, jdbc.queryForObject("SELECT count(*) FROM octano.turno WHERE presupuesto_id = ?", Long.class, conTurno).longValue());
         assertEquals(0L, jdbc.queryForObject("SELECT count(*) FROM octano.orden_trabajo WHERE presupuesto_id IN (?, ?)", Long.class, conTurno, directa).longValue());
+        api.perform(get("/api/presupuestos/{id}",directa).header("Authorization",admin.bearer()))
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"));
         jdbc.update("UPDATE octano.repuesto SET stock = 2 WHERE id = ?", repuesto);
         crear("/api/turnos", turno(conTurno, vehiculo, manana()));
         api.perform(post("/api/ordenes-trabajo").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
                 .content(ordenDirecta)).andExpect(status().isCreated());
+        api.perform(get("/api/presupuestos/{id}",directa).header("Authorization",admin.bearer()))
+                .andExpect(jsonPath("$.estado").value("ACEPTADO"));
         assertEquals(2L, jdbc.queryForObject("SELECT count(*) FROM octano.orden_trabajo WHERE presupuesto_id IN (?, ?)", Long.class, conTurno, directa).longValue());
     }
 
@@ -366,6 +370,35 @@ class PresupuestoApiTests {
                 .andExpect(jsonPath("$.totalElementos").value(1)).andExpect(jsonPath("$.totalPaginas").value(1))
                 .andExpect(jsonPath("$.contenido[0].ordenId").value(nueva));
         api.perform(get("/api/presupuestos/{id}",id).header("Authorization",admin.bearer())).andExpect(jsonPath("$.ordenId").value(nueva));
+    }
+
+    @Test void crearUnaOrdenAceptaElPresupuestoYLaMigracionRegularizaSoloLosVinculados() throws Exception {
+        long activo=crear("/api/presupuestos",datos("[]"));
+        long cancelado=crear("/api/presupuestos",datos("[]"));
+        long sinOrden=crear("/api/presupuestos",datos("[]"));
+        long rechazado=crear("/api/presupuestos",datos("[]")); estado(rechazado,"RECHAZADO");
+        long mecanico=crear("/api/mecanicos","{\"nombre\":\"Juan\",\"apellido\":\"Perez\",\"telefono\":\"02392 456789\",\"fechaInicio\":\"2020-01-01\"}");
+        for(long presupuesto:new long[]{activo,cancelado}) {
+            String respuesta=api.perform(post("/api/ordenes-trabajo").header("Authorization",admin.bearer()).contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"vehiculoId":%d,"presupuestoId":%d,"mecanicoId":%d,"descripcion":"Service",
+                             "tiposTrabajo":["SERVICE"],"manoObra":50,"porcentajeIva":21}
+                            """.formatted(vehiculo,presupuesto,mecanico))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            long orden=json.readTree(respuesta).get("orden").get("id").asLong();
+            api.perform(get("/api/presupuestos/{id}",presupuesto).header("Authorization",admin.bearer()))
+                    .andExpect(jsonPath("$.estado").value("ACEPTADO"));
+            if(presupuesto==cancelado) api.perform(post("/api/ordenes-trabajo/{id}/cancelacion",orden).header("Authorization",admin.bearer())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Prueba\"}")).andExpect(status().isOk());
+            // Simula los presupuestos históricos creados antes de la aceptación automática.
+            jdbc.update("UPDATE octano.presupuesto SET estado='PENDIENTE' WHERE id=?",presupuesto);
+        }
+        try(var sql=new org.springframework.core.io.ClassPathResource("db/migration/V27__aceptar_presupuestos_con_orden.sql").getInputStream()) {
+            jdbc.execute(new String(sql.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
+        }
+        assertEquals("ACEPTADO",jdbc.queryForObject("SELECT estado FROM octano.presupuesto WHERE id=?",String.class,activo));
+        assertEquals("PENDIENTE",jdbc.queryForObject("SELECT estado FROM octano.presupuesto WHERE id=?",String.class,cancelado));
+        assertEquals("PENDIENTE",jdbc.queryForObject("SELECT estado FROM octano.presupuesto WHERE id=?",String.class,sinOrden));
+        assertEquals("RECHAZADO",jdbc.queryForObject("SELECT estado FROM octano.presupuesto WHERE id=?",String.class,rechazado));
     }
 
     @Test void conservaElEnlaceALaOrdenDirectaDespuesDeFinalizarla() throws Exception {
