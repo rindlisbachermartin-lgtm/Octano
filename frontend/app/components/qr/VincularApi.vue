@@ -114,13 +114,9 @@ async function guardar() {
   <CommonFormPage>
     <div class="dialog-header"><h2>{{ vehiculo?.codigoQr ? 'Reemplazar código QR' : 'Vincular código QR' }}</h2><button class="icon-button" aria-label="Cerrar vinculación" :disabled="guardando" @click="cerrar"><X :size="18" /></button></div>
     <form @keydown.enter="avanzarConEnter" @submit.prevent="guardar">
-      <fieldset class="form-fields" :disabled="guardando">
+      <fieldset class="form-fields qr-layout" :class="{ 'has-assigned-qr': vehiculo?.codigoQr }" :disabled="guardando">
+        <div class="qr-fields">
         <div class="sticker-code"><span>Código del sticker</span><span class="sticker-value">{{ vehiculo?.codigoQr || props.codigo || 'Sin QR asignado' }}</span></div>
-        <div v-if="vehiculo?.codigoQr" class="assigned-qr">
-          <p v-if="cargandoQr" role="status">Cargando QR asignado…</p>
-          <p v-else-if="errorQr" role="alert">{{ errorQr }} <button type="button" class="text-button" @click="revisionQr++">Reintentar</button></p>
-          <template v-else-if="vistaQr"><img :src="vistaQr.imagen" :alt="`QR asignado ${vehiculo.codigoQr}`" width="180" height="180" /><a :href="vistaQr.url" target="_blank" rel="noopener" class="text-button">Abrir ficha digital</a></template>
-        </div>
         <div v-if="props.codigo && vehiculo?.codigoQr" class="sticker-code"><span>Nuevo código a vincular</span><span class="sticker-value">{{ codigo }}</span></div>
         <template v-if="!props.codigo">
           <label>Etiquetas disponibles
@@ -137,6 +133,12 @@ async function guardar() {
         <p v-if="cargando" role="status">Cargando vehículos…</p><p v-if="errorBusqueda" role="alert">{{ errorBusqueda }}</p>
         <p v-if="vehiculo?.codigoQr" class="replacement-warning">El QR actual quedará inutilizado definitivamente al confirmar el reemplazo.</p>
         <p v-if="error" role="alert">{{ error }}</p>
+        </div>
+        <div v-if="vehiculo?.codigoQr" class="assigned-qr">
+          <p v-if="cargandoQr" role="status">Cargando QR asignado…</p>
+          <p v-else-if="errorQr" role="alert">{{ errorQr }} <button type="button" class="text-button" @click="revisionQr++">Reintentar</button></p>
+          <template v-else-if="vistaQr"><img :src="vistaQr.imagen" :alt="`QR asignado ${vehiculo.codigoQr}`" width="180" height="180" /><a :href="vistaQr.url" target="_blank" rel="noopener" class="text-button">Abrir ficha digital</a></template>
+        </div>
       </fieldset>
       <footer class="modal-footer"><button type="button" class="button" :disabled="guardando" @click="cerrar">Cancelar</button><button class="button primary" :disabled="guardando || !codigo.trim() || !vehiculo || !puedeAdministrar">{{ guardando ? 'Guardando…' : 'Confirmar vinculación' }}</button></footer>
     </form>
@@ -145,6 +147,9 @@ async function guardar() {
 
 <style scoped>
 .form-fields { border: 0; }
+.qr-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 24px; }
+.qr-layout.has-assigned-qr { grid-template-columns: minmax(0, 1fr) 180px; }
+.qr-fields { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .assigned-qr { display: flex; align-items: flex-start; flex-direction: column; gap: 8px; }
 .assigned-qr img { max-width: 100%; height: auto; border-radius: 8px; }
 .sticker-code { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; }
@@ -163,4 +168,5 @@ small { display: block; color: var(--muted); margin-top: 3px; }
 .selected-vehicle .icon-button { margin-left: auto; }
 .actions { display: flex; align-items: center; gap: 10px; }
 .replacement-warning { padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .qr-layout.has-assigned-qr { grid-template-columns: minmax(0, 1fr); } }
 </style>

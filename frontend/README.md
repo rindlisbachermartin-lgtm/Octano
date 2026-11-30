@@ -18,6 +18,8 @@ npm run preview
 
 ## Verificación
 
+Las ocho capturas del login en `public/auth/` muestran la interfaz actual con datos ficticios. Para renovarlas, compilar y ejecutar `node tests/otros/capture-auth-previews.mjs` desde `frontend/`; requiere Chrome instalado (se puede indicar su ejecutable con `PREVIEW_CHROME`). El script usa un perfil temporal aislado y respuestas de prueba, sin consultar ni modificar bases reales. `SystemPreview.vue` versiona las URLs para renovar también la caché del navegador al publicar imágenes nuevas.
+
 La compilación se comprueba con `npm run build`. Las pruebas unitarias del frontend usan Jest y Vue Test Utils:
 
 ```sh

@@ -11,6 +11,7 @@ const modules = [
 ]
 const current = ref(0)
 const module = computed(() => modules[current.value]!)
+const imageSource = (name: string) => `/auth/${name}-preview.png?v=20261130`
 let timer: ReturnType<typeof setInterval> | undefined
 
 function updateTimer() {
@@ -26,7 +27,7 @@ function updateTimer() {
 onMounted(() => {
   for (const item of modules) {
     const image = new Image()
-    image.src = `/auth/${item.image}-preview.png`
+    image.src = imageSource(item.image)
   }
   updateTimer()
   document.addEventListener('visibilitychange', updateTimer)
@@ -42,7 +43,7 @@ onBeforeUnmount(() => {
   <figure class="auth-system-preview" aria-label="Capturas de los módulos de Octano" aria-live="off">
     <div class="preview-frame">
       <Transition name="module-preview">
-        <img :key="module.image" :src="`/auth/${module.image}-preview.png`" :alt="`Captura real del módulo ${module.name} de Octano.`" width="1280" height="720" />
+        <img :key="module.image" :src="imageSource(module.image)" :alt="`Vista actual del módulo ${module.name} de Octano con datos de ejemplo.`" width="1280" height="720" />
       </Transition>
     </div>
     <figcaption>
