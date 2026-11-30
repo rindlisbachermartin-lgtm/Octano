@@ -12,6 +12,8 @@ Permite crear órdenes sin turno con vista previa, vincular un presupuesto dispo
 
 `/mecanico` muestra las órdenes de la cuenta conectada y las acciones permitidas a ese rol. No usa los nombres de mecánicos de la demo ni consulta el listado de personal. Las fotos se descargan con JWT como blobs; sus URLs temporales se liberan al cerrar el detalle. Las órdenes finalizadas y canceladas se consultan sin edición.
 
+Cuando el mecánico inicia una OT, se actualiza el listado con la respuesta confirmada de la API y se cierra el detalle para volver a sus órdenes. Si el inicio falla, el detalle permanece abierto con el error y permite reintentar; no se simula el cambio de estado.
+
 El ingreso usa cuentas reales. Facturación y presupuestos también están integrados con la API en `develop`.
 
 Verificación desde `frontend/`: `npm test -- --runTestsByPath tests/unit/ordenApi.test.js tests/unit/ordenProxy.test.js tests/unit/layoutOrdenes.test.js` y `npm run build`. Desde `backend/`: `.\mvnw.cmd -Dtest=OrdenTrabajoApiTests,OrdenTrabajoSesionTests test` con el JDK y la base de pruebas configurados.

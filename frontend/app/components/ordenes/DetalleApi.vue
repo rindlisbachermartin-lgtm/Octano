@@ -78,6 +78,10 @@ async function ejecutar(ruta: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE
   } finally { guardando.value = false }
 }
 
+async function iniciar() {
+  if (await ejecutar('/inicio', 'POST') && mecanico.value) emit('close')
+}
+
 async function finalizar() {
   try {
     const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value)
@@ -184,7 +188,7 @@ async function cargarFoto(event: Event) {
 
         <button v-if="activa" class="button" :disabled="guardando" @click="emit('edit', orden)"><Pencil :size="14" /> Editar</button>
         <button v-if="orden.estado === 'PENDIENTE_INGRESO' && !mecanico" class="button primary" :disabled="guardando" @click="ejecutar('/ingreso', 'POST')">Registrar ingreso</button>
-        <button v-if="orden.estado === 'EN_ESPERA'" class="button primary" :disabled="guardando || !orden.mecanicoId" @click="ejecutar('/inicio', 'POST')"><Play :size="16" /> Iniciar</button>
+        <button v-if="orden.estado === 'EN_ESPERA'" class="button primary" :disabled="guardando || !orden.mecanicoId" @click="iniciar"><Play :size="16" /> Iniciar</button>
         <button v-if="enProceso && !finalizando" class="button primary" :disabled="guardando" @click="finalizando = true; cancelando = false"><Check :size="16" /> Finalizar orden</button>
       </footer>
     </template>

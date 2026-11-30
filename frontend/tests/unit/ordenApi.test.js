@@ -441,7 +441,8 @@ test('crear una orden envía los materiales juntos y conserva el borrador ante u
   expect(form.emitted('saved')).toHaveLength(1)
 })
 
-test('stock insuficiente conserva el estado y muestra el error del servidor', async () => {
+test.each(['ADMIN', 'MECANICO'])('stock insuficiente conserva el detalle abierto para %s y muestra el error', async rol => {
+  auth.user.value.rol = rol
   $fetch.mockResolvedValueOnce(respuesta()).mockRejectedValueOnce({ statusCode: 400, data: { detail: 'Stock insuficiente.' } })
   const detalle = mount(Detalle, { props: { id: 90 }, global: { stubs: { CommonModalDialog: caja } } })
   await flushPromises()
@@ -451,6 +452,49 @@ test('stock insuficiente conserva el estado y muestra el error del servidor', as
   expect(detalle.get('[role=alert]').text()).toContain('Stock insuficiente')
   expect(detalle.text()).toContain('En espera')
   expect(detalle.emitted('updated')).toBeUndefined()
+  expect(detalle.emitted('close')).toBeUndefined()
+})
+
+test.each(['ADMIN', 'MECANICO'])('al iniciar correctamente %s actualiza el listado y el mecánico cierra el detalle', async rol => {
+  auth.user.value.rol = rol
+  $fetch.mockResolvedValueOnce(respuesta()).mockResolvedValueOnce(respuesta({ estado: 'EN_PROCESO', inicioFecha: '2026-11-30T12:00:00Z' }))
+  const detalle = mount(Detalle, { props: { id: 90 }, global: { stubs: { CommonModalDialog: caja } } })
+  await flushPromises()
+  await boton(detalle, 'Iniciar').trigger('click')
+  await flushPromises()
+  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/inicio', expect.objectContaining({ method: 'POST' }))
+  expect(detalle.emitted('updated')).toHaveLength(1)
+  expect(detalle.emitted('close')?.length ?? 0).toBe(rol === 'MECANICO' ? 1 : 0)
+  expect(boton(detalle, 'Iniciar')).toBeUndefined()
+})
+
+test('el mecánico vuelve al listado actualizado al iniciar la OT desde su detalle', async () => {
+  auth.user.value.rol = 'MECANICO'
+  let estado = 'EN_ESPERA'
+  $fetch.mockImplementation((url, options = {}) => {
+    if (url.endsWith('/inicio')) {
+      estado = 'EN_PROCESO'
+      return Promise.resolve(respuesta({ estado, inicioFecha: '2026-11-30T12:00:00Z' }))
+    }
+    if (url === '/api/ordenes-trabajo/90') return Promise.resolve(respuesta({ estado }))
+    const contenido = !options.query?.estado || options.query.estado === estado ? [cabecera({ estado })] : []
+    return Promise.resolve({ contenido, totalElementos: contenido.length, totalPaginas: contenido.length ? 1 : 0 })
+  })
+  const panel = mount(Panel, { global: { components: { OrdenesDetalleApi: Detalle }, stubs: { CommonModalDialog: caja } } })
+  await flushPromises()
+  await panel.findAll('.status-filters button').find(b => b.text().startsWith('En espera')).trigger('click')
+  await flushPromises()
+  await panel.get('.order-card').trigger('click')
+  await flushPromises()
+  expect(panel.findComponent(Detalle).exists()).toBe(true)
+  await boton(panel.getComponent(Detalle), 'Iniciar').trigger('click')
+  await flushPromises()
+  expect(panel.findComponent(Detalle).exists()).toBe(false)
+  expect(panel.find('.order-card').exists()).toBe(false)
+  await panel.findAll('.status-filters button').find(b => b.text().startsWith('En proceso')).trigger('click')
+  await flushPromises()
+  expect(panel.get('.order-card .badge').text()).toBe('En proceso')
+  expect(navigateTo).not.toHaveBeenCalled()
 })
 
 test('el alta bloquea antes de la vista previa si un repuesto supera el stock y acepta el saldo exacto', async () => {
