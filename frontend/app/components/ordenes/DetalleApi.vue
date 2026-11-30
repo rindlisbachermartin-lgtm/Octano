@@ -20,6 +20,9 @@ const activa = computed(() => !!orden.value && !['FINALIZADO', 'CANCELADO'].incl
 const enProceso = computed(() => orden.value?.estado === 'EN_PROCESO')
 const admiteFotos = computed(() => ['EN_ESPERA', 'EN_PROCESO'].includes(orden.value?.estado || ''))
 const service = computed(() => !!orden.value?.tiposTrabajo.includes('SERVICE'))
+const distribucion = computed(() => !!orden.value?.tiposTrabajo.includes('DISTRIBUCION'))
+const intervaloServiceKm = ref<number | null | ''>(null)
+const intervaloDistribucionKm = ref<number | null | ''>(null)
 const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
@@ -46,6 +49,8 @@ watch([authorization, () => props.id, revision], async ([headers, id], _, onClea
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   detalle.value = null
+  intervaloServiceKm.value = null
+  intervaloDistribucionKm.value = null
   error.value = ''
   cargando.value = !!headers
   if (!headers) return
@@ -84,7 +89,7 @@ async function iniciar() {
 
 async function finalizar() {
   try {
-    const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value, detalle.value?.kilometrajeActual ?? null)
+    const body = cierreOrden(trabajo.kilometraje, trabajo.observacionesMecanico, trabajo.aceite, trabajo.filtros, service.value, detalle.value?.kilometrajeActual ?? null, intervaloServiceKm.value, distribucion.value, intervaloDistribucionKm.value)
     if (await ejecutar('/finalizacion', 'POST', body)) finalizando.value = false
   } catch (err) { error.value = (err as Error).message }
 }
@@ -145,7 +150,9 @@ async function cargarFoto(event: Event) {
         </div>
         <section class="detail-section">
           <h3>Trabajo / Servicio</h3><p class="service-highlight">{{ orden.descripcion }}</p>
-          <div v-if="orden.aceite || orden.filtros.length" class="service-spec-panel">
+          <div v-if="orden.aceite || orden.filtros.length || orden.proximoServiceKm != null || orden.proximaDistribucionKm != null" class="service-spec-panel">
+            <div v-if="orden.proximoServiceKm != null" class="spec-row"><span class="spec-label">Próximo service</span><strong>{{ orden.proximoServiceKm.toLocaleString('es-AR') }} km</strong></div>
+            <div v-if="orden.proximaDistribucionKm != null" class="spec-row"><span class="spec-label">Próxima distribución</span><strong>{{ orden.proximaDistribucionKm.toLocaleString('es-AR') }} km</strong></div>
             <div v-if="orden.aceite" class="spec-row"><span class="spec-label"><Droplets :size="13" /> Aceite utilizado</span><strong>{{ orden.aceite }}</strong></div>
             <div v-if="orden.filtros.length" class="spec-row"><span class="spec-label"><Filter :size="13" /> Filtros reemplazados</span><div class="filter-chips-list"><span v-for="f in orden.filtros" :key="f" class="filter-chip-item"><Check :size="12" /> {{ filtrosOrden[f] }}</span></div></div>
           </div>
@@ -202,10 +209,12 @@ async function cargarFoto(event: Event) {
       <fieldset class="form-fields completion-fields" :disabled="guardando">
         <label>Kilometraje del vehículo<input v-model.number="trabajo.kilometraje" type="number" inputmode="numeric" :min="detalle?.kilometrajeActual ?? 0" max="9999999" step="1" required autofocus /><small v-if="detalle?.kilometrajeActual != null">Kilometraje actual: {{ detalle.kilometrajeActual.toLocaleString('es-AR') }} km</small></label>
         <template v-if="service">
+          <label>Próximo service en (km)<input v-model.number="intervaloServiceKm" name="intervaloServiceKm" type="number" min="1" :max="9999999 - Number(trabajo.kilometraje || 0)" step="1" required placeholder="Ej. 10000" /></label>
           <label>Aceite utilizado<input v-model="trabajo.aceite" placeholder="Ej. Castrol Edge 5W-30" maxlength="120" required /></label>
           <fieldset><legend>Filtros reemplazados</legend><div class="completion-filters"><label v-for="(label, key) in filtrosOrden" :key="key"><input v-model="trabajo.filtros" type="checkbox" :value="key" />{{ label }}</label></div></fieldset>
 
         </template>
+        <label v-if="distribucion">Próximo cambio de distribución en (km)<input v-model.number="intervaloDistribucionKm" name="intervaloDistribucionKm" type="number" min="1" :max="9999999 - Number(trabajo.kilometraje || 0)" step="1" required placeholder="Ej. 60000" /></label>
         <label>Observaciones del mecánico<textarea v-model="trabajo.observacionesMecanico" rows="3" maxlength="4000" placeholder="Observaciones del trabajo realizado" /></label>
         <p v-if="error" class="error-message" role="alert">{{ error }}</p>
       </fieldset>

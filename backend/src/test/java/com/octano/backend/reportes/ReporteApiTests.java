@@ -81,7 +81,10 @@ class ReporteApiTests {
     private void finalizar(long orden,String fecha) throws Exception {
         var iniciada=leer(enviar("/api/ordenes-trabajo/"+orden+"/inicio","").andExpect(status().isOk()));
         String aceite=iniciada.get("orden").get("tiposTrabajo").toString().contains("SERVICE")?"5W30":"";
-        enviar("/api/ordenes-trabajo/"+orden+"/finalizacion","{\"kilometraje\":1000,\"aceite\":\""+aceite+"\",\"filtros\":[]}").andExpect(status().isOk());
+        String tipos=iniciada.get("orden").get("tiposTrabajo").toString();
+        String intervalos=(tipos.contains("SERVICE")?",\"intervaloServiceKm\":10000":"")
+                +(tipos.contains("DISTRIBUCION")?",\"intervaloDistribucionKm\":60000":"");
+        enviar("/api/ordenes-trabajo/"+orden+"/finalizacion","{\"kilometraje\":1000,\"aceite\":\""+aceite+"\",\"filtros\":[]"+intervalos+"}").andExpect(status().isOk());
         jdbc.update("UPDATE octano.orden_trabajo SET fin_fecha=? WHERE id=?",Timestamp.from(Instant.parse(fecha)),orden);
     }
     @Test void unTallerSinActividadDevuelveCerosYDiasSinIngresos() throws Exception {

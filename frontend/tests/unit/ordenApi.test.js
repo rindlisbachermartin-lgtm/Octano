@@ -587,8 +587,39 @@ test('el cierre valida service, permite cero km y limpia aceite y filtros para o
   expect(() => cierreOrden(10000000, '', '', [], false)).toThrow('kilometraje')
   expect(() => cierreOrden(20.5, '', '', [], false)).toThrow('kilometraje')
   expect(() => cierreOrden(0, '', ' ', [], true)).toThrow('aceite')
-  expect(cierreOrden(0, ' Listo ', ' 5W30 ', ['ACEITE'], true)).toEqual({ kilometraje: 0, observacionesMecanico: 'Listo', aceite: '5W30', filtros: ['ACEITE'] })
+  expect(cierreOrden(0, ' Listo ', ' 5W30 ', ['ACEITE'], true, null, 10000)).toEqual({ kilometraje: 0, observacionesMecanico: 'Listo', aceite: '5W30', filtros: ['ACEITE'], intervaloServiceKm: 10000, intervaloDistribucionKm: null })
   expect(cierreOrden(100, '', '5W30', ['ACEITE'], false)).toMatchObject({ aceite: '', filtros: [] })
+})
+
+test.each([null, '', 0, -1, 1.5, 9900000])('rechaza un intervalo de mantenimiento inválido: %s', intervalo => {
+  expect(() => cierreOrden(100000, '', '5W30', [], true, null, intervalo)).toThrow('próximo service')
+  expect(() => cierreOrden(100000, '', '', [], false, null, null, true, intervalo)).toThrow('próximo cambio de distribución')
+})
+
+test.each([['SERVICE'], ['DISTRIBUCION'], ['SERVICE', 'DISTRIBUCION']])('pide intervalos según los tipos %s y conserva los datos ante un error', async (...tipos) => {
+  $fetch.mockResolvedValueOnce(respuesta({ estado: 'EN_PROCESO', tiposTrabajo: tipos }))
+    .mockRejectedValueOnce({ statusCode: 400, data: { detail: 'No se pudo finalizar.' } })
+  const detalle = mount(Detalle, { props: { id: 90 }, global: { stubs: { CommonModalDialog: caja } } })
+  await flushPromises()
+  await boton(detalle, 'Finalizar orden').trigger('click')
+  const form = detalle.findAll('form').find(f => f.text().includes('Confirmar finalización'))
+  await form.get('input[type=number]').setValue(100000)
+  expect(form.find('[name=intervaloServiceKm]').exists()).toBe(tipos.includes('SERVICE'))
+  expect(form.find('[name=intervaloDistribucionKm]').exists()).toBe(tipos.includes('DISTRIBUCION'))
+  if (tipos.includes('SERVICE')) {
+    await form.get('[name=intervaloServiceKm]').setValue(10000)
+    await form.get('input[maxlength="120"]').setValue('5W30')
+  }
+  if (tipos.includes('DISTRIBUCION')) await form.get('[name=intervaloDistribucionKm]').setValue(60000)
+  await form.trigger('submit')
+  await flushPromises()
+  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ body: expect.objectContaining({
+    kilometraje: 100000, intervaloServiceKm: tipos.includes('SERVICE') ? 10000 : null,
+    intervaloDistribucionKm: tipos.includes('DISTRIBUCION') ? 60000 : null,
+  }) }))
+  expect(form.get('[role=alert]').text()).toContain('No se pudo finalizar')
+  if (tipos.includes('SERVICE')) expect(form.get('[name=intervaloServiceKm]').element.value).toBe('10000')
+  if (tipos.includes('DISTRIBUCION')) expect(form.get('[name=intervaloDistribucionKm]').element.value).toBe('60000')
 })
 
 test('finaliza un service con sus datos de mantenimiento y muestra la orden cerrada', async () => {
@@ -607,9 +638,10 @@ test('finaliza un service con sus datos de mantenimiento y muestra la orden cerr
   await form.get('input[type=number]').setValue(0)
   await form.get('input[maxlength="120"]').setValue('5W30')
   await form.get('input[value=ACEITE]').setValue(true)
+  await form.get('input[name=intervaloServiceKm]').setValue(10000)
   await form.trigger('submit')
   await flushPromises()
-  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ method: 'POST', body: { kilometraje: 0, observacionesMecanico: '', aceite: '5W30', filtros: ['ACEITE'] } }))
+  expect($fetch).toHaveBeenLastCalledWith('/api/ordenes-trabajo/90/finalizacion', expect.objectContaining({ method: 'POST', body: { kilometraje: 0, observacionesMecanico: '', aceite: '5W30', filtros: ['ACEITE'], intervaloServiceKm: 10000, intervaloDistribucionKm: null } }))
   expect(detalle.text()).toContain('Finalizado')
   expect(boton(detalle, 'Editar')).toBeUndefined()
   expect(boton(detalle, 'Finalizar orden')).toBeUndefined()

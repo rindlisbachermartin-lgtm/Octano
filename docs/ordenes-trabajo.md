@@ -38,6 +38,12 @@ Al finalizar, se exige kilometraje entero entre 0 y 9999999, igual o mayor al ki
 
 El historial de mantenimiento se obtiene filtrando órdenes finalizadas por vehículo. No se crea una ficha técnica duplicada ni se emiten comprobantes al cerrar: facturación es el siguiente módulo. Las tareas determinan el progreso informativo; no es obligatorio marcar todas para cerrar, igual que en la maqueta.
 
+### Próximos mantenimientos
+
+Al cerrar una OT con SERVICE, `intervaloServiceKm` es obligatorio; con DISTRIBUCION, se exige `intervaloDistribucionKm`. El mecánico indica **en cuántos kilómetros** corresponde repetir cada mantenimiento, con un entero mayor que cero. Si incluye ambos trabajos, se requieren ambos intervalos. El servidor rechaza intervalos de tipos no realizados y sumas superiores a 9999999 km.
+
+El servidor suma cada intervalo al kilometraje de cierre y guarda `proximoServiceKm` y `proximaDistribucionKm` en la OT, junto con el resto del cierre. Por ejemplo, 100000 km más un intervalo de service de 10000 km queda en 110000 km. Estos valores se muestran en el detalle de OT y en la ficha QR, y no cambian cuando aumenta el kilometraje del vehículo. V25 agrega las columnas opcionales y sus restricciones; las órdenes históricas conservan valores nulos, sin inventar recomendaciones.
+
 ## Repuestos, presupuestos y stock
 
 La orden copia los renglones del presupuesto, conservando código, descripción, cantidad y precio. Conserva la mano de obra y el porcentaje de IVA presupuestados. El catálogo puede cambiar sin modificar esos precios históricos. Un presupuesto admite una sola orden no cancelada; no se puede editar mientras esté vinculado. Rechazar o anular cancela las órdenes pendientes de ingreso; se rechaza si la orden ya ingresó o finalizó.

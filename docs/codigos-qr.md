@@ -51,6 +51,8 @@ El PDF conserva la hoja A4 de 16 stickers y se arma con `qrTemplatePdf.ts`, codi
 
 Verificación desde `frontend/`: `npm test -- --runTestsByPath tests/unit/qrApi.test.js`, `node tests/otros/qr-pdf.mjs` y `npm run build`; después, `node --test tests/otros/qr-ssr.test.mjs`. Desde `backend/`: `.\mvnw.cmd -Dtest=QrApiTests test`, con la base `octano_test` y el JDK configurados.
 
+La ficha muestra «Próximo service» y «Próxima distribución» con el kilometraje calculado por el servidor al cerrar cada mantenimiento. Los dos detalles se abren con la misma flecha del selector de marcas, sin borde y con transición de apertura/cierre; se respeta movimiento reducido. En Vehículos, el historial de trabajos comienza cerrado y se despliega para consultar las OT, manteniendo paginación y reintento.
+
 ## Ficha pública
 
 `GET /api/publico/qr/{codigo}` no requiere JWT. Devuelve:
@@ -58,6 +60,7 @@ Verificación desde `frontend/`: `npm test -- --runTestsByPath tests/unit/qrApi.
 - `codigo`, `estado` y `tallerNombre` (nombre del taller propietario de la etiqueta).
 - `vehiculo`: patente, marca, modelo, versión, año y último kilometraje registrado; null si está disponible o inutilizado.
 - `ultimoService` y `ultimaDistribucion`, o null cuando no existen cierres de ese tipo.
+- Cada mantenimiento incluye `proximoKilometraje`: el kilometraje de cierre más el intervalo indicado por el mecánico. Es null para cierres históricos sin esa información y se muestra «Sin registrar».
 
 Los mantenimientos provienen exclusivamente de órdenes FINALIZADO, ordenadas por fecha real de cierre y luego ID. No se elige la fecha de creación o del turno. Se devuelve la fecha del cierre en Argentina, el kilometraje de ese cierre. Los comentarios del cierre quedan privados. Service incluye el aceite y filtros informados al finalizar. Distribución incluye los materiales consumidos cuyos nombres contienen distribución/correa/bomba/tensor, igual que el criterio de la ficha del frontend.
 

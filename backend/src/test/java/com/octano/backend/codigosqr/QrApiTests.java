@@ -226,7 +226,7 @@ class QrApiTests {
         // Solo se ve el último cierre de cada tipo. Kilometraje cero y filtros vacíos son datos válidos.
         String codigo=lote().getFirst(); asignar(codigo,vehiculo).andExpect(status().isOk());
         long mecanico=crear("/api/mecanicos","{\"nombre\":\"Juan\",\"apellido\":\"Perez\",\"telefono\":\"02392 456789\",\"fechaInicio\":\"2020-01-01\"}");
-        cerrarOrden(mecanico,"SERVICE",50000,"Aceite anterior","[\"ACEITE\"]");
+        cerrarOrden(mecanico,"SERVICE",0,"Aceite anterior","[\"ACEITE\"]");
         cerrarOrden(mecanico,"SERVICE",0,"Aceite registrado","[]");
         long distribucion=orden(mecanico,"DISTRIBUCION");
         enviar("/api/ordenes-trabajo/"+distribucion+"/repuestos","{\"items\":[{\"descripcion\":\"Kit de correa\",\"cantidad\":1,\"precioUnitario\":100}]}").andExpect(status().isOk());
@@ -235,9 +235,11 @@ class QrApiTests {
         var ficha=publico(codigo).andExpect(status().isOk()).andExpect(jsonPath("$.ultimoService.kilometraje").value(0))
                 .andExpect(jsonPath("$.ultimoService.aceite").value("Aceite registrado"))
                 .andExpect(jsonPath("$.ultimoService.filtros.length()").value(0))
+                .andExpect(jsonPath("$.ultimoService.proximoKilometraje").value(10000))
                 .andExpect(jsonPath("$.ultimoService.observaciones").doesNotExist())
                 .andExpect(jsonPath("$.ultimaDistribucion.observaciones").doesNotExist())
                 .andExpect(jsonPath("$.ultimaDistribucion.kilometraje").value(100))
+                .andExpect(jsonPath("$.ultimaDistribucion.proximoKilometraje").value(60100))
                 .andExpect(jsonPath("$.ultimaDistribucion.repuestos[0]").value("Kit de correa"));
         assertFalse(ficha.andReturn().getResponse().getContentAsString().contains("Comentario confidencial"));
     }
@@ -249,8 +251,10 @@ class QrApiTests {
     }
     private void cerrarOrden(long mecanico,String tipo,int km,String aceite,String filtros) throws Exception { finalizar(orden(mecanico,tipo),km,aceite,filtros); }
     private void finalizar(long id,int km,String aceite,String filtros) throws Exception {
-        enviar("/api/ordenes-trabajo/"+id+"/inicio","").andExpect(status().isOk());
-        enviar("/api/ordenes-trabajo/"+id+"/finalizacion","{\"kilometraje\":"+km+",\"aceite\":\""+aceite+"\",\"filtros\":"+filtros+",\"observacionesMecanico\":\"Comentario confidencial\"}").andExpect(status().isOk());
+        var iniciada=leer(enviar("/api/ordenes-trabajo/"+id+"/inicio","").andExpect(status().isOk()));
+        String intervalo=iniciada.get("orden").get("tiposTrabajo").toString().contains("SERVICE")
+                ? "\"intervaloServiceKm\":10000" : "\"intervaloDistribucionKm\":60000";
+        enviar("/api/ordenes-trabajo/"+id+"/finalizacion","{\"kilometraje\":"+km+",\"aceite\":\""+aceite+"\",\"filtros\":"+filtros+",\"observacionesMecanico\":\"Comentario confidencial\","+intervalo+"}").andExpect(status().isOk());
     }
 
     @Test void dosVehiculosNoSePuedenQuedarConElMismoQr() throws Exception {

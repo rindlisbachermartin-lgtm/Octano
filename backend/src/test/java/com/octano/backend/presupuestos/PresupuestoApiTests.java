@@ -380,7 +380,7 @@ class PresupuestoApiTests {
         long orden=json.readTree(respuesta).get("orden").get("id").asLong();
         api.perform(post("/api/ordenes-trabajo/{id}/inicio",orden).header("Authorization",admin.bearer())).andExpect(status().isOk());
         api.perform(post("/api/ordenes-trabajo/{id}/finalizacion",orden).header("Authorization",admin.bearer()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"kilometraje\":12000,\"aceite\":\"5W-30\",\"filtros\":[]}")).andExpect(status().isOk());
+                .content("{\"kilometraje\":12000,\"aceite\":\"5W-30\",\"filtros\":[],\"intervaloServiceKm\":10000}")).andExpect(status().isOk());
         api.perform(get("/api/presupuestos/{id}",presupuesto).header("Authorization",admin.bearer()))
                 .andExpect(jsonPath("$.ordenId").value(orden)).andExpect(jsonPath("$.turnoId").isEmpty());
     }

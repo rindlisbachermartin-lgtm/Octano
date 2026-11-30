@@ -149,10 +149,24 @@ test('la ficha pública consulta sin JWT, conserva cero km y filtros vacíos', a
   expect($fetch).toHaveBeenCalledWith('/api/publico/qr/OCT-1000', expect.not.objectContaining({ headers: expect.anything() }))
   expect(w.text()).toContain('0 km')
   expect(w.text()).toContain('No se informaron filtros')
+  expect(w.text()).toContain('Próximo service: Sin registrar')
   expect(w.get('[aria-label="Logo de Toyota"]').attributes('role')).toBe('img')
   expect(w.text()).toContain('Sin cambio de distribución registrado')
   expect(w.text()).not.toContain('DATO PRIVADO')
   expect(w.find('a[href*="/ficha/"]').exists()).toBe(false)
+})
+
+test('la ficha muestra los próximos kilometrajes confirmados y usa el mismo desplegable en ambos mantenimientos', async () => {
+  const mantenimiento = { fecha: '2026-11-30', kilometraje: 100000, aceite: '5W30', filtros: ['ACEITE'], repuestos: [] }
+  $fetch.mockResolvedValue({ estado: 'ASIGNADO', tallerNombre: 'Taller', vehiculo: { patente: 'ABC123', marca: 'Audi', modelo: 'A4', anio: 2006, kilometraje: 100000 },
+    ultimoService: { ...mantenimiento, proximoKilometraje: 110000 }, ultimaDistribucion: { ...mantenimiento, proximoKilometraje: 160000 } })
+  const w = mount(Ficha, { props: { codigo: 'OCT-1000' } })
+  await flushPromises()
+  expect(w.text()).toContain('Próximo service: 110.000 km')
+  expect(w.text()).toContain('Próxima distribución: 160.000 km')
+  expect(w.findAll('details.maintenance-details')).toHaveLength(2)
+  expect(w.findAll('details > summary .dropdown-chevron')).toHaveLength(2)
+  expect(w.findAll('details').every(d => !d.element.open)).toBe(true)
 })
 
 test.each(['DISPONIBLE', 'INUTILIZADO'])('una etiqueta %s no expone datos antiguos de un vehículo', async estado => {
@@ -208,6 +222,10 @@ test('el detalle prioriza trabajos por vehículo y mantiene titulares en un desp
   })
   const w = mount(DetalleVehiculo, { props: { open: true, vehicleId: 4, vehicle: vehiculo }, global: { stubs: { CommonModalDialog: caja, OrdenesConsultaApi: true }, mocks: { kilometrajeVisible: () => 'Sin registrar' } } })
   await flushPromises()
+  expect(w.get('.work-history').element.tagName).toBe('DETAILS')
+  expect(w.get('.work-history').element.open).toBe(false)
+  await w.get('.work-history > summary').trigger('click')
+  expect(w.get('.work-history').element.open).toBe(true)
   expect(w.get('.work-history').text()).toContain('Service con titular anterior')
   expect(w.get('.work-history').text()).not.toContain('Finalizado')
   expect(w.get('.ownership-history').element.open).toBe(false)

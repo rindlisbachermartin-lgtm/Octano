@@ -193,7 +193,7 @@ class OrdenTrabajoApiTests {
         long id=orden("SERVICE");
         enviar(ruta(id)+"/inicio","").andExpect(status().isOk());
         enviar(ruta(id)+"/finalizacion","{\"kilometraje\":25000,\"filtros\":[]}").andExpect(status().isBadRequest());
-        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":25000,\"aceite\":\"5W-30\",\"filtros\":[\"ACEITE\"],\"observacionesMecanico\":\"Sin pérdidas\"}")
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":25000,\"aceite\":\"5W-30\",\"filtros\":[\"ACEITE\"],\"observacionesMecanico\":\"Sin pérdidas\",\"intervaloServiceKm\":10000}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orden.estado").value("FINALIZADO"))
                 .andExpect(jsonPath("$.orden.aceite").value("5W-30")).andExpect(jsonPath("$.orden.finFecha").isNotEmpty());
         assertEquals(25000,jdbc.queryForObject("SELECT kilometraje FROM octano.vehiculo WHERE id=?",Integer.class,vehiculo));
@@ -201,6 +201,36 @@ class OrdenTrabajoApiTests {
         enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1,\"aceite\":\"Otro\",\"filtros\":[]}").andExpect(status().isBadRequest());
         agregar(id,"["+item(repuesto,"1")+"]").andExpect(status().isBadRequest());
         enviar(ruta(id)+"/cancelacion","{\"motivo\":\"Prueba\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test void calculaAmbosProximosMantenimientosYRechazaIntervalosInvalidosSinCerrar() throws Exception {
+        long id=leer(enviar("/api/ordenes-trabajo",datos("SERVICE",null).replace("[\"SERVICE\"]","[\"SERVICE\",\"DISTRIBUCION\"]"))
+                .andExpect(status().isCreated())).get("orden").get("id").asLong();
+        enviar(ruta(id)+"/inicio","").andExpect(status().isOk());
+        jdbc.update("UPDATE octano.vehiculo SET kilometraje=90000 WHERE id=?",vehiculo);
+        for(String intervalos:List.of("", ",\"intervaloServiceKm\":10000",
+                ",\"intervaloServiceKm\":0,\"intervaloDistribucionKm\":60000",
+                ",\"intervaloServiceKm\":-1,\"intervaloDistribucionKm\":60000",
+                ",\"intervaloServiceKm\":1.5,\"intervaloDistribucionKm\":60000",
+                ",\"intervaloServiceKm\":10000,\"intervaloDistribucionKm\":9999999")) {
+            enviar(ruta(id)+"/finalizacion","{\"kilometraje\":100000,\"aceite\":\"5W30\",\"filtros\":[]"+intervalos+"}")
+                    .andExpect(status().isBadRequest());
+            assertEquals(90000,jdbc.queryForObject("SELECT kilometraje FROM octano.vehiculo WHERE id=?",Integer.class,vehiculo));
+            consultar(id).andExpect(jsonPath("$.orden.estado").value("EN_PROCESO"))
+                    .andExpect(jsonPath("$.orden.proximoServiceKm").isEmpty());
+        }
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":100000,\"aceite\":\"5W30\",\"filtros\":[],\"intervaloServiceKm\":10000,\"intervaloDistribucionKm\":60000}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orden.proximoServiceKm").value(110000))
+                .andExpect(jsonPath("$.orden.proximaDistribucionKm").value(160000));
+        consultar(id).andExpect(jsonPath("$.orden.proximoServiceKm").value(110000))
+                .andExpect(jsonPath("$.orden.proximaDistribucionKm").value(160000));
+    }
+
+    @Test void noAdmiteIntervalosParaTrabajosQueNoSonMantenimientos() throws Exception {
+        long id=orden("OTRO"); enviar(ruta(id)+"/inicio","").andExpect(status().isOk());
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1000,\"filtros\":[],\"intervaloServiceKm\":10000}").andExpect(status().isBadRequest());
+        enviar(ruta(id)+"/finalizacion","{\"kilometraje\":1000,\"filtros\":[],\"intervaloDistribucionKm\":60000}").andExpect(status().isBadRequest());
+        consultar(id).andExpect(jsonPath("$.orden.estado").value("EN_PROCESO"));
     }
 
     @Test void noPermiteFinalizarConMenosKilometrosQueElVehiculoYAdmiteElMismoValor() throws Exception {

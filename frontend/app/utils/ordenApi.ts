@@ -22,6 +22,8 @@ export interface OrdenApi {
   diagnostico: string
   observacionesMecanico: string
   kilometraje: number | null
+  proximoServiceKm?: number | null
+  proximaDistribucionKm?: number | null
   aceite: string
   filtros: FiltroOrden[]
   manoObra: number
@@ -65,7 +67,7 @@ export function fechaOrden(fecha: string | null) {
   return fecha ? new Date(fecha).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' }) : 'Sin registrar'
 }
 
-export function cierreOrden(kilometraje: number | null | '', observacionesMecanico: string, aceite: string, filtros: FiltroOrden[], service: boolean, kilometrajeActual: number | null = null) {
+export function cierreOrden(kilometraje: number | null | '', observacionesMecanico: string, aceite: string, filtros: FiltroOrden[], service: boolean, kilometrajeActual: number | null = null, intervaloServiceKm: number | null | '' = null, distribucion = false, intervaloDistribucionKm: number | null | '' = null) {
   if (typeof kilometraje !== 'number' || !Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 9999999) {
     throw new Error('Ingresá un kilometraje entero entre 0 y 9999999.')
   }
@@ -73,5 +75,10 @@ export function cierreOrden(kilometraje: number | null | '', observacionesMecani
     throw new Error(`El kilometraje no puede ser menor al actual del vehículo (${kilometrajeActual.toLocaleString('es-AR')} km).`)
   }
   if (service && !aceite.trim()) throw new Error('Indicá el aceite utilizado en el service.')
-  return { kilometraje, observacionesMecanico: observacionesMecanico.trim(), aceite: service ? aceite.trim() : '', filtros: service ? [...filtros] : [] }
+  for (const [aplica, intervalo, tipo] of [[service, intervaloServiceKm, 'service'], [distribucion, intervaloDistribucionKm, 'cambio de distribución']] as const) {
+    if (aplica && (typeof intervalo !== 'number' || !Number.isInteger(intervalo) || intervalo <= 0 || intervalo > 9999999 - kilometraje)) {
+      throw new Error(`Indicá en cuántos kilómetros corresponde el próximo ${tipo}, sin superar 9999999 km en total.`)
+    }
+  }
+  return { kilometraje, observacionesMecanico: observacionesMecanico.trim(), aceite: service ? aceite.trim() : '', filtros: service ? [...filtros] : [], intervaloServiceKm: service ? intervaloServiceKm : null, intervaloDistribucionKm: distribucion ? intervaloDistribucionKm : null }
 }

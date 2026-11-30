@@ -83,6 +83,7 @@ public class QrRepository {
     public Optional<Mantenimiento> ultimoMantenimiento(long vehiculo,long taller,String tipo) {
         return jdbc.query("""
                 SELECT o.kilometraje,o.aceite,o.filtros,
+                  CASE WHEN :tipo='SERVICE' THEN o.proximo_service_km ELSE o.proxima_distribucion_km END AS proximo_kilometraje,
                   (o.fin_fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS fecha,
                   ARRAY(SELECT r.descripcion FROM octano.repuesto_orden r WHERE r.orden_id=o.id AND r.taller_id=o.taller_id
                     AND r.consumido AND (:tipo='SERVICE' OR lower(r.descripcion) SIMILAR TO '%(distribuci|correa|bomba|tensor)%') ORDER BY r.id) AS repuestos
@@ -91,6 +92,6 @@ public class QrRepository {
                 """,clave("",taller).addValue("vehiculo",vehiculo).addValue("tipo",tipo),
                 (rs,n)->new Mantenimiento(rs.getObject("fecha",java.time.LocalDate.class),rs.getObject("kilometraje",Integer.class),
                     rs.getString("aceite"),Arrays.asList((String[])rs.getArray("filtros").getArray()),
-                    Arrays.asList((String[])rs.getArray("repuestos").getArray()))).stream().findFirst();
+                    Arrays.asList((String[])rs.getArray("repuestos").getArray()),rs.getObject("proximo_kilometraje",Integer.class))).stream().findFirst();
     }
 }

@@ -14,6 +14,7 @@ export interface CodigoQrApi {
 }
 export interface PaginaQr<T> { contenido: T[]; totalElementos: number; totalPaginas: number }
 export interface MantenimientoQr {
+  proximoKilometraje?: number | null
   fecha: string
   kilometraje: number | null
   aceite: string | null

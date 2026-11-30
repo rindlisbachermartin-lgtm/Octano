@@ -216,9 +216,21 @@ public class OrdenTrabajoService {
         if(v.getKilometraje()!=null && s.kilometraje()<v.getKilometraje())
             throw new DatosInvalidosException("El kilometraje no puede ser menor al actual del vehículo ("+v.getKilometraje()+" km).");
         v.setKilometraje(s.kilometraje());v.setFechaModif(Instant.now());v.setUsuarioModificacionId(sesion.usuarioId());vehiculos.save(v);
-        ordenes.cierre(id,o.tallerId(),s);ordenes.estado(id,o.tallerId(),sesion.usuarioId(),Estado.FINALIZADO,null);
+        ordenes.cierre(id,o.tallerId(),s,
+                proximoMantenimiento(s.kilometraje(),s.intervaloServiceKm(),service,"service"),
+                proximoMantenimiento(s.kilometraje(),s.intervaloDistribucionKm(),o.tiposTrabajo().contains(Presupuesto.TipoTrabajo.DISTRIBUCION),"distribución"));
+        ordenes.estado(id,o.tallerId(),sesion.usuarioId(),Estado.FINALIZADO,null);
         if(o.turnoId()!=null) turnos.estado(o.turnoId(),o.tallerId(),sesion.usuarioId(),Turno.Estado.FINALIZADO);
         return obtener(id);
+    }
+    private Integer proximoMantenimiento(int kilometraje,Integer intervalo,boolean aplica,String tipo) {
+        if(!aplica) {
+            if(intervalo!=null) throw new DatosInvalidosException("El intervalo de "+tipo+" no corresponde al trabajo realizado.");
+            return null;
+        }
+        if(intervalo==null || intervalo<=0 || intervalo>9999999-kilometraje)
+            throw new DatosInvalidosException("Indicá un intervalo de "+tipo+" mayor que cero, sin superar 9999999 km en el próximo mantenimiento.");
+        return kilometraje+intervalo;
     }
     @Transactional public Respuesta cancelar(long id,String motivo) {
         bloquearTaller(); var o=buscar(id,true);

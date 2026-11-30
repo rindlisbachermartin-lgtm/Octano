@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { apiRequest } from '~/utils/navigationCache'
 import type { Vehicle } from '~/types'
-import { X, RefreshCw } from '@lucide/vue';
+import { X, RefreshCw, ChevronDown } from '@lucide/vue';
 
 import { authError } from '~/composables/useAuthApi'
 
@@ -125,8 +125,8 @@ function cerrar() {
 
     <div class="detail-body">
 
-        <section class="work-history" aria-label="Historial de trabajos">
-          <h3>Historial de trabajos</h3>
+        <details :key="`trabajos-${selectedVehicle.id}`" class="work-history" aria-label="Historial de trabajos">
+          <summary><h3>Historial de trabajos</h3><ChevronDown :size="15" class="dropdown-chevron" aria-hidden="true" /></summary>
           <p class="muted history-hint">Todos los trabajos del vehículo, incluidos los de titulares anteriores.</p>
           <p v-if="cargandoTrabajos" role="status">Cargando trabajos…</p>
           <p v-else-if="errorTrabajos" role="alert">{{ errorTrabajos }} <button class="text-button" @click="revisionTrabajos++">Reintentar</button></p>
@@ -138,7 +138,7 @@ function cerrar() {
             <p v-if="!trabajos.length" class="muted">Este vehículo todavía no tiene trabajos finalizados.</p>
           </template>
           <div v-if="paginasTrabajos > 1" class="history-pagination"><button class="button small" :disabled="cargandoTrabajos || paginaTrabajos === 0" @click="paginaTrabajos--">Anterior</button><button class="button small" :disabled="cargandoTrabajos || paginaTrabajos + 1 >= paginasTrabajos" @click="paginaTrabajos++">Siguiente</button></div>
-        </section>
+        </details>
         <details :key="selectedVehicle.id" class="ownership-history">
         <summary>Historial de titulares</summary>
         <p v-if="cargandoHistorial" role="status">Cargando historial…</p>
@@ -172,6 +172,8 @@ function cerrar() {
 .vehicle-detail-summary { flex: 1; min-width: 0; }
 .vehicle-detail-brand { width: 80px; height: 64px; color: var(--muted); }
 .history-hint { margin: 6px 0 14px; font-size: 12px; }
+.work-history > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.work-history > summary::-webkit-details-marker { display: none; }
 .work-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .work-entry strong { font-size: 13px; }
 .work-entry small { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
