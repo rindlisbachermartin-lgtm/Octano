@@ -39,9 +39,9 @@ const kilometraje = (valor: number | null) => valor === null ? 'Sin registrar' :
       <div v-else-if="error" class="panel status-card" role="alert"><p>{{ error }}</p><button class="button" @click="refresh()">Reintentar</button></div>
       <div v-else-if="noExiste" class="panel status-card"><QrCode :size="40" /><h1>Código QR no registrado</h1><p>Consultá al taller para verificar la etiqueta.</p></div>
       <article v-else-if="ficha?.estado === 'ASIGNADO' && ficha.vehiculo" class="vehicle-single-card">
-        <header class="card-header"><p class="workshop-name">{{ ficha.tallerNombre }}</p><span class="eyebrow-badge"><ShieldCheck :size="14" /> FICHA DIGITAL DE MANTENIMIENTO</span><div class="vehicle-main-row"><div class="vehicle-identity"><BrandLogo :brand="ficha.vehiculo.marca" class="vehicle-brand" /><div class="vehicle-name"><h1>{{ vehicleLabel(ficha.vehiculo.marca, ficha.vehiculo.modelo, ficha.vehiculo.version) }}</h1><p class="muted">Año {{ ficha.vehiculo.anio }}<template v-if="vehicleFuel(ficha.vehiculo.version)"> · {{ vehicleFuel(ficha.vehiculo.version) }}</template></p></div></div><span class="plate large-plate">{{ ficha.vehiculo.patente }}</span></div><div class="odometer-strip"><Gauge :size="16" /><span>Último kilometraje registrado</span><strong>{{ kilometraje(ficha.vehiculo.kilometraje) }}</strong></div></header>
+        <header class="card-header"><p class="workshop-name">{{ ficha.tallerNombre }}</p><span class="eyebrow-badge"><ShieldCheck :size="14" /> FICHA DIGITAL DE MANTENIMIENTO</span><div class="vehicle-main-row"><div class="vehicle-identity"><BrandLogo :brand="ficha.vehiculo.marca" class="vehicle-brand" /><div class="vehicle-name"><h1>{{ vehicleLabel(ficha.vehiculo.marca, ficha.vehiculo.modelo, ficha.vehiculo.version) }}</h1><p class="muted vehicle-meta"><span>Año {{ ficha.vehiculo.anio }}<template v-if="vehicleFuel(ficha.vehiculo.version)"> · {{ vehicleFuel(ficha.vehiculo.version) }}</template></span><span class="plate vehicle-plate">{{ ficha.vehiculo.patente }}</span></p></div></div></div><div class="odometer-strip"><Gauge :size="16" /><span>Último kilometraje registrado</span><strong>{{ kilometraje(ficha.vehiculo.kilometraje) }}</strong></div></header>
         <section class="maintenance-block"><div class="maintenance-heading"><IconBidonAceite :size="19" /><h2>Último service</h2></div>
-          <template v-if="ficha.ultimoService"><div class="maintenance-summary"><strong>{{ kilometraje(ficha.ultimoService.kilometraje) }}</strong><span>Realizado el {{ ficha.ultimoService.fecha.split('-').reverse().join('/') }}</span></div><details><summary>Ver detalle del service</summary><dl><div><dt>Aceite utilizado</dt><dd>{{ ficha.ultimoService.aceite || 'Sin registrar' }}</dd></div><div><dt>Filtros reemplazados</dt><dd><ul v-if="ficha.ultimoService.filtros.length"><li v-for="f in ficha.ultimoService.filtros" :key="f">{{ filtros[f] || f }}</li></ul><span v-else>No se informaron filtros reemplazados.</span></dd></div></dl></details></template><p v-else class="muted">Sin service registrado</p>
+          <template v-if="ficha.ultimoService"><div class="maintenance-summary"><strong>{{ kilometraje(ficha.ultimoService.kilometraje) }}</strong><span>Realizado el {{ ficha.ultimoService.fecha.split('-').reverse().join('/') }}</span></div><details class="service-details"><summary>Ver detalle del service</summary><dl><div><dt>Aceite utilizado</dt><dd>{{ ficha.ultimoService.aceite || 'Sin registrar' }}</dd></div><div><dt>Filtros reemplazados</dt><dd><ul v-if="ficha.ultimoService.filtros.length" class="service-filters"><li v-for="f in ficha.ultimoService.filtros" :key="f">{{ filtros[f] || f }}</li></ul><span v-else>No se informaron filtros reemplazados.</span></dd></div></dl></details></template><p v-else class="muted">Sin service registrado</p>
         </section>
         <section class="maintenance-block"><div class="maintenance-heading"><IconCorreaDistribucion :size="19" /><h2>Última distribución</h2></div><template v-if="ficha.ultimaDistribucion"><div class="maintenance-summary"><strong>{{ kilometraje(ficha.ultimaDistribucion.kilometraje) }}</strong><span>Realizada el {{ ficha.ultimaDistribucion.fecha.split('-').reverse().join('/') }}</span></div><details><summary>Ver detalle de distribución</summary><ul v-if="ficha.ultimaDistribucion.repuestos.length"><li v-for="(r, index) in ficha.ultimaDistribucion.repuestos" :key="index">{{ r }}</li></ul><p v-else class="muted">Sin materiales informados para este mantenimiento.</p></details></template><p v-else class="muted">Sin cambio de distribución registrado</p></section>
         <footer class="sheet-footer"><Wrench :size="15" /><span>Los datos corresponden a mantenimientos finalizados en {{ ficha.tallerNombre }}.</span></footer>
@@ -68,7 +68,8 @@ const kilometraje = (valor: number | null) => valor === null ? 'Sin registrar' :
 .vehicle-name { min-width: 0; overflow-wrap: anywhere; }
 .vehicle-brand { flex: 0 0 64px; width: 64px; height: 56px; }
 .vehicle-main-row h1 { font-size: 26px; letter-spacing: -.8px; }
-.large-plate { align-self: flex-end; font-size: 17px; }
+.vehicle-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vehicle-plate { font-size: 11px; padding: 2px 5px; }
 .odometer-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
 .odometer-strip strong { margin-left: auto; }
 .maintenance-block { padding: 24px 28px; border-top: 1px solid var(--line); }
@@ -78,11 +79,31 @@ const kilometraje = (valor: number | null) => valor === null ? 'Sin registrar' :
 .maintenance-summary strong { font-size: 20px; }
 .maintenance-summary span, .sheet-footer { font-size: 12px; color: var(--muted); }
 details { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.service-details { padding: 0; border: 0; border-radius: 0; }
+.service-details::details-content {
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), content-visibility 200ms allow-discrete;
+}
+.service-details[open]::details-content { opacity: 1; }
+@supports (interpolate-size: allow-keywords) {
+  .service-details { interpolate-size: allow-keywords; }
+  .service-details::details-content {
+    height: 0;
+    overflow: hidden;
+    transition: height 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), content-visibility 200ms allow-discrete;
+  }
+  .service-details[open]::details-content { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-details::details-content { transition: opacity 150ms ease, content-visibility 150ms allow-discrete; }
+}
 summary { cursor: pointer; font-weight: 600; }
 details dl, details > ul { margin-top: 14px; }
 dt { color: var(--muted); margin-bottom: 6px; }
 dd { margin: 0 0 14px; }
 ul { padding-left: 18px; }
+.service-filters { padding-left: 0; list-style: none; }
+.service-filters li::before { content: '- '; }
 li { margin: 5px 0; }
 .sheet-footer { display: flex; align-items: center; gap: 8px; padding: 20px 28px; border-top: 1px solid var(--line); }
 .status-card { padding: 28px; }
