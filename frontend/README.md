@@ -42,6 +42,8 @@ Jest ejecuta `tests/unit/**/*.test.js`. Los tests de `tests/otros/` se ejecutan 
 
 ## Alcance
 
+Al abrir o recargar el frontend, `app.vue` envía una única petición `GET /api/health` desde el navegador. El proxy la reenvía al backend configurado en `NUXT_BACKEND_URL`, sin caché, para despertar el servicio si Render lo suspendió. La petición no bloquea la interfaz ni se reintenta automáticamente; los formularios conservan su manejo habitual de errores. Esto requiere desplegar también el endpoint de health del backend y no elimina el tiempo de arranque en frío. No mantiene el servicio activo después de cerrar la app.
+
 El registro, el inicio y el cierre de sesión usan la API de Octano. Para ingresar con una cuenta real, iniciá PostgreSQL y ejecutá `npm run backend` desde la raíz de este repositorio. En otra terminal, ejecutá `npm run dev` en `frontend/`. Nuxt llama al backend en `http://127.0.0.1:8080`. Si la dirección cambia, configurá `NUXT_BACKEND_URL` en el proceso de Nuxt. Para desplegar autenticación se necesita el servidor de Nuxt (`npm run build`), ya que reenvía las solicitudes a Spring Boot.
 
 El ingreso es exclusivamente con una cuenta real; el acceso con datos locales de demostración fue eliminado. La navegación se muestra según el rol del usuario. Facturación usa los endpoints `/api/comprobantes` y `/api/cobros` del backend: genera facturas A/B/C simuladas desde órdenes finalizadas, permite pagos parciales y consulta saldos. El CAE es fijo y simulado; los documentos no tienen validez fiscal ni se integran con ARCA.

@@ -80,6 +80,7 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable()) // Solo Bearer: no usamos cookies ni sesiones de navegador.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/talleres", "/api/auth/registro", "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/condiciones-iva", "/api/condiciones-iva/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/qr/*").permitAll()

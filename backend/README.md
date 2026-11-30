@@ -77,7 +77,15 @@ Las pruebas de integración consultan PostgreSQL real: comprueban las migracione
 
 ## Endpoints disponibles
 
-Dirección local: `http://127.0.0.1:8080`. El servidor escucha solo en esta computadora. El catálogo de IVA y el registro/login son públicos; las demás operaciones requieren `Authorization: Bearer <tokenAcceso>`.
+### Health
+
+`GET /api/health` es público y devuelve `200 OK` con `{"status":"UP"}` y `Cache-Control: no-store`. Comprueba que el servidor HTTP responde; no consulta PostgreSQL ni garantiza la disponibilidad de las operaciones de negocio. Conserva el límite global de peticiones por IP.
+
+Para comprobarlo localmente: `curl.exe -i http://127.0.0.1:8080/api/health`. En Render se puede configurar `/api/health` como Health Check Path y usar la URL directa del backend para un monitor externo. Este endpoint no programa peticiones periódicas; el ping cada diez minutos debe configurarse por separado en un servicio externo.
+
+Prueba sin PostgreSQL: `.\mvnw.cmd '-Dtest=HealthApiTests' test`.
+
+Dirección local: `http://127.0.0.1:8080`. El servidor escucha solo en esta computadora. Health, el catálogo de IVA, el registro/login y la ficha pública QR son públicos; las demás operaciones requieren `Authorization: Bearer <tokenAcceso>`.
 
 | Método | Ruta | Operación |
 | --- | --- | --- |

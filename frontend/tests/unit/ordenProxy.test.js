@@ -34,6 +34,14 @@ test('reenvía todas las operaciones de órdenes, fotos y consulta de presupuest
   expect(handler({ method: 'GET', path: '/api/aliquotas-iva' })).toBe('respuesta')
 })
 
+test('health llega al backend solo por GET y sin caché', () => {
+  const event = { method: 'GET', path: '/api/health' }
+  expect(handler(event)).toBe('respuesta')
+  expect(proxyRequest).toHaveBeenLastCalledWith(event, 'http://127.0.0.1:8080/api/health', expect.any(Object))
+  expect(setResponseHeader).toHaveBeenLastCalledWith(event, 'Cache-Control', 'no-store')
+  expect(() => handler({ method: 'POST', path: '/api/health' })).toThrow('Ruta no permitida')
+})
+
 test('rechaza métodos y rutas ajenos al contrato', () => {
   for (const [method, path] of [['DELETE', '/api/ordenes-trabajo/90'], ['POST', '/api/ordenes-trabajo/90/fotos/12'], ['GET', '/api/ordenes-trabajo/90/inicio'], ['GET', '/api/ordenes-trabajo/otro'], ['POST', '/api/reportes/resumen'], ['POST', '/api/aliquotas-iva']]) {
     expect(() => handler({ method, path })).toThrow('Ruta no permitida')

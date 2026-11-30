@@ -1,4 +1,5 @@
 const authRoutes = new Map([
+  ['/api/health', 'GET'],
   ['/api/auth/login', 'POST'],
   ['/api/auth/logout', 'POST'],
   ['/api/auth/me', 'GET'],
