@@ -56,17 +56,29 @@ export function createBudgetPdf(data: BudgetPdfData) {
       ['Mail:', data.client?.email || ''],
     ], columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 68 } },
   })
-  doc.rect(margin, headerY, 90, clientBottom - headerY)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(13)
-  doc.text(doc.splitTextToSize((data.workshopNombre || data.workshop?.nombre || '').toUpperCase(), 82), margin + 4, headerY + 9)
+  const workshopTitle: string[] = doc.splitTextToSize((data.workshopNombre || data.workshop?.nombre || '').toUpperCase(), 82)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   const workshopLines = data.workshop
     ? [[data.workshop.calle, data.workshop.altura].filter(value => value != null && value !== '').join(' '), `Tel: ${data.workshop.telefono}`]
     : []
-  doc.text(workshopLines, margin + 4, headerY + 23, { lineHeightFactor: 1.5 })
+  const workshopDetails: string[] = workshopLines.flatMap(line => doc.splitTextToSize(line, 82))
+  const titleHeight = workshopTitle.length * 13 / doc.internal.scaleFactor * 1.15
+  const detailsHeight = workshopDetails.length * 8 / doc.internal.scaleFactor * 1.4
+  const blockHeight = titleHeight + (workshopDetails.length ? 2 + detailsHeight : 0)
+  const headerBottom = Math.max(clientBottom, headerY + blockHeight + 8)
+  const textTop = headerY + (headerBottom - headerY - blockHeight) / 2
+  doc.rect(margin, headerY, 90, headerBottom - headerY)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(13)
+  doc.text(workshopTitle, margin + 4, textTop, { baseline: 'top', lineHeightFactor: 1.15 })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  if (workshopDetails.length) doc.text(workshopDetails, margin + 4, textTop + titleHeight + 2, { baseline: 'top', lineHeightFactor: 1.4 })
 
-  table({ startY: clientBottom + 4, body: [
+  table({ startY: headerBottom + 4, body: [
     ['MARCA:', data.vehicle?.brand.toUpperCase() || ''],
     ['MODELO:', `${data.vehicle?.model || ''} ${data.vehicle?.engine || ''}`.trim().toUpperCase()],
     ['VERSION:', vehicleVersion(data.vehicle?.version)],
@@ -82,11 +94,15 @@ export function createBudgetPdf(data: BudgetPdfData) {
     columnStyles: { 0: { cellWidth: 100 }, 1: { cellWidth: 20, halign: 'center' },
       2: { cellWidth: 33, halign: 'right' }, 3: { cellWidth: 33, halign: 'right' } },
   })
-  table({ startY: endY, pageBreak: 'avoid', body: [[
-    'Presupuesto o estimación, bajo reserva del desmontaje.\nLos valores son expresados en pesos argentinos.\nValidez del presupuesto: 15 días.',
-    `Subtotal: ${money(data.subtotal)}\nIVA (${data.vatPercent ?? 21}%): ${money(data.tax)}\nTOTAL: ${money(data.total)}`,
-  ]], columnStyles: { 0: { cellWidth: 120, fontSize: 8 },
-    1: { cellWidth: 66, fontStyle: 'bold', fontSize: 11, halign: 'right', valign: 'middle' } } })
+  table({ startY: endY, pageBreak: 'avoid', body: [
+    [{ content: 'Presupuesto o estimación, bajo reserva del desmontaje.\nLos valores son expresados en pesos argentinos.\nValidez del presupuesto: 15 días.', rowSpan: 3 }, 'Subtotal', money(data.subtotal)],
+    [`IVA (${data.vatPercent ?? 21}%)`, money(data.tax)],
+    ['TOTAL', money(data.total)],
+  ], columnStyles: {
+    0: { cellWidth: width * 0.62, fontSize: 8, valign: 'middle' },
+    1: { cellWidth: width * 0.38 * 0.4, fontStyle: 'bold', fontSize: 9, halign: 'center', valign: 'middle', minCellHeight: 9 },
+    2: { cellWidth: width * 0.38 * 0.6, fontStyle: 'bold', fontSize: 11, halign: 'right', valign: 'middle' },
+  } })
 
   const pages = doc.getNumberOfPages()
   for (let page = 1; page <= pages; page++) {
