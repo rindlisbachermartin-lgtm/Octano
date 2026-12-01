@@ -8,7 +8,7 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-@RestController @RequestMapping("/api/vehiculos") @PreAuthorize("hasAnyRole('ADMIN','RECEPCION')")
+@RestController @RequestMapping("/api/vehiculos") @PreAuthorize("hasRole('ADMIN')")
 public class VehiculoController {
     private final VehiculoService servicio;
     public VehiculoController(VehiculoService servicio) { this.servicio=servicio; }

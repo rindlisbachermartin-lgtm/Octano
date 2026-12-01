@@ -85,9 +85,9 @@ test('registra una impresión solo al confirmar y conserva la selección ante re
   expect(w.text()).toContain('16 / 16')
 })
 
-test('recepción consulta sin generar, vincular, desvincular ni imprimir', async () => {
+test('sin permiso de administración no genera, vincula, desvincula ni imprime', async () => {
   auth.puedeAdministrar.value = false
-  auth.user.value.rol = 'RECEPCION'
+  auth.user.value.rol = 'MECANICO'
   $fetch.mockResolvedValue(pagina)
   const w = mount(Panel)
   await flushPromises()

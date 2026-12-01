@@ -1,5 +1,5 @@
 meta {
-  name: Crear usuario recepcionista
+  name: Crear usuario administrador
   type: http
   seq: 4
 }
@@ -16,10 +16,9 @@ auth:bearer {
 
 body:json {
   {
-    "email": "recepcion@octan.local",
+    "email": "administrador@octan.local",
     "password": "Password1234!",
-    "rol": "RECEPCION",
-    "mecanicoId": null
+    "rol": "ADMIN"
   }
 }
 

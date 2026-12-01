@@ -26,13 +26,13 @@ public class MecanicoController {
     public MecanicoController(MecanicoService servicio) { this.servicio = servicio; }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION')")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<MecanicoRespuesta> listar(@RequestParam(required = false) Boolean activo) {
         return servicio.listar(activo);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION')")
+    @PreAuthorize("hasRole('ADMIN')")
     public MecanicoRespuesta obtener(@PathVariable long id) { return servicio.obtener(id); }
 
     @PostMapping

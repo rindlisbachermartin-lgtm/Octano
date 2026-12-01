@@ -126,21 +126,31 @@ class MecanicoApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isNotFound());
     }
 
-    @Test void controlaLosPermisosDeCadaRol() throws Exception {
-        // Recepción puede consultar; solo el administrador puede hacer cambios.
+    @Test void soloElAdministradorGestionaMecanicos() throws Exception {
         long id = crear();
-        String recepcion = crearCuenta("recepcion@mecanicos.test", "RECEPCION", null);
         api.perform(get("/api/mecanicos")).andExpect(status().isUnauthorized());
-        api.perform(get("/api/mecanicos").header("Authorization", recepcion)).andExpect(status().isOk());
-        api.perform(get("/api/mecanicos/{id}", id).header("Authorization", recepcion)).andExpect(status().isOk());
-        api.perform(post("/api/mecanicos").header("Authorization", recepcion)
-                .contentType(MediaType.APPLICATION_JSON).content(DATOS)).andExpect(status().isForbidden());
-        api.perform(put("/api/mecanicos/{id}", id).header("Authorization", recepcion)
-                .contentType(MediaType.APPLICATION_JSON).content(DATOS)).andExpect(status().isForbidden());
-        api.perform(patch("/api/mecanicos/{id}/estado", id).header("Authorization", recepcion)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isForbidden());
         String mecanico = crearCuenta("mecanico@mecanicos.test", "MECANICO", id);
         api.perform(get("/api/mecanicos").header("Authorization", mecanico)).andExpect(status().isForbidden());
+        api.perform(get("/api/mecanicos/{id}", id).header("Authorization", mecanico)).andExpect(status().isForbidden());
+        api.perform(post("/api/mecanicos").header("Authorization", mecanico)
+                .contentType(MediaType.APPLICATION_JSON).content(DATOS)).andExpect(status().isForbidden());
+        api.perform(put("/api/mecanicos/{id}", id).header("Authorization", mecanico)
+                .contentType(MediaType.APPLICATION_JSON).content(DATOS)).andExpect(status().isForbidden());
+        api.perform(patch("/api/mecanicos/{id}/estado", id).header("Authorization", mecanico)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isForbidden());
+    }
+
+    @Test void soloElDuenoPuedeDarDeBajaUnMecanico() throws Exception {
+        // Un administrador no dueño puede editarlo, pero no darlo de baja.
+        long id = crear();
+        crearCuenta("admin2@mecanicos.test", "ADMIN", null);
+        String otroAdmin = login("admin2@mecanicos.test");
+        api.perform(patch("/api/mecanicos/{id}/estado", id).header("Authorization", otroAdmin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Solo el dueño del taller puede dar de baja al personal."));
+        api.perform(get("/api/mecanicos/{id}", id).header("Authorization", otroAdmin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(true));
     }
 
     @Test void laBajaDelMecanicoDesactivaSuCuentaYRevocaSuToken() throws Exception {

@@ -10,7 +10,6 @@ const workshopName = computed(() => api.workshopName.value)
 const roleLabel = computed(() => {
   if (api.user.value?.rol === 'DUENO') return 'Dueño del taller'
   if (api.user.value?.rol === 'ADMIN') return 'Administrador'
-  if (api.user.value?.rol === 'RECEPCION') return 'Recepción'
   if (api.user.value?.rol === 'MECANICO') return 'Mecánico'
   return ''
 })

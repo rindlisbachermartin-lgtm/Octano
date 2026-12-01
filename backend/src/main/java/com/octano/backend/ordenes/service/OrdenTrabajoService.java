@@ -333,7 +333,7 @@ public class OrdenTrabajoService {
                 .orElseThrow(()->new RecursoNoEncontradoException("No existe el renglón solicitado."));
         var diferencia=cantidad.subtract(actual.cantidad());
         if(diferencia.signum()==0) return obtener(id);
-        if(esMecanico() && diferencia.signum()<0) throw new AccessDeniedException("Solo administración o recepción pueden devolver materiales.");
+        if(esMecanico() && diferencia.signum()<0) throw new AccessDeniedException("Solo un administrador puede devolver materiales.");
         if(actual.repuestoId()!=null) {
             if(diferencia.signum()>0) {
                 var repuesto=repuestos.buscar(actual.repuestoId(),o.tallerId(),true).orElseThrow();

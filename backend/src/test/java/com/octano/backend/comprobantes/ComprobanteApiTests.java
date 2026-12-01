@@ -152,36 +152,36 @@ class ComprobanteApiTests {
     }
 
     @Test void registraAlUltimoUsuarioQueModificoElComprobante() throws Exception {
-        // Administración crea y recepción edita: se conserva el creador y cambia el último editor.
+        // Un administrador crea y otro edita: se conserva el creador y cambia el último editor.
         long id=borrador();
         var original=leer(consultar(id).andExpect(status().isOk()));
-        long recepcion=crear("/api/usuarios","{\"email\":\"editor@comprobantes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}");
+        long editor=crear("/api/usuarios","{\"email\":\"editor@comprobantes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"ADMIN\"}");
         token=login("editor@comprobantes.test");
         // El usuario y la fecha salen de la sesión y del servidor, aunque se envíen otros en el JSON.
         String solicitud=datos(null,items()).replace("\"manoObra\":50",
                 "\"manoObra\":60,\"usuarioModificacionId\":"+admin.usuarioId()+",\"fechaModif\":\"2000-01-01T00:00:00Z\"");
         var editado=leer(api.perform(put(ruta(id)).header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content(solicitud))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.usuarioModificacionId").value(recepcion))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.usuarioModificacionId").value(editor))
                 .andExpect(jsonPath("$.creadoPor").value(admin.usuarioId())).andExpect(jsonPath("$.manoObra").value(60)));
         assertEquals(original.get("creadoEn"),editado.get("creadoEn"));
         assertTrue(java.time.Instant.parse(editado.get("fechaModif").asString())
                 .isAfter(java.time.Instant.parse(original.get("fechaModif").asString())));
-        consultar(id).andExpect(jsonPath("$.usuarioModificacionId").value(recepcion))
+        consultar(id).andExpect(jsonPath("$.usuarioModificacionId").value(editor))
                 .andExpect(jsonPath("$.fechaModif").value(editado.get("fechaModif").asString()));
-        assertEquals(recepcion,jdbc.queryForObject("SELECT usuario_modificacion_id FROM octano.comprobante WHERE id=?",Long.class,id));
+        assertEquals(editor,jdbc.queryForObject("SELECT usuario_modificacion_id FROM octano.comprobante WHERE id=?",Long.class,id));
 
         // Emitir y cobrar también registran quién hizo cada operación.
         token=admin.bearer();
         enviar(ruta(id)+"/emision","").andExpect(status().isOk()).andExpect(jsonPath("$.emitidoPor").value(admin.usuarioId()))
                 .andExpect(jsonPath("$.usuarioModificacionId").value(admin.usuarioId()));
         token=login("editor@comprobantes.test");
-        var cobrado=leer(cobrar(id).andExpect(status().isOk()).andExpect(jsonPath("$.cobro.usuarioId").value(recepcion))
-                .andExpect(jsonPath("$.usuarioModificacionId").value(recepcion)).andExpect(jsonPath("$.creadoPor").value(admin.usuarioId())));
+        var cobrado=leer(cobrar(id).andExpect(status().isOk()).andExpect(jsonPath("$.cobro.usuarioId").value(editor))
+                .andExpect(jsonPath("$.usuarioModificacionId").value(editor)).andExpect(jsonPath("$.creadoPor").value(admin.usuarioId())));
         token=admin.bearer();
         api.perform(put(ruta(id)).header("Authorization",token).contentType(MediaType.APPLICATION_JSON).content(datos(null,items())))
                 .andExpect(status().isBadRequest());
         // Una edición rechazada no cambia el último usuario ni la fecha guardados.
-        consultar(id).andExpect(jsonPath("$.usuarioModificacionId").value(recepcion))
+        consultar(id).andExpect(jsonPath("$.usuarioModificacionId").value(editor))
                 .andExpect(jsonPath("$.fechaModif").value(cobrado.get("fechaModif").asString()));
     }
 
@@ -371,12 +371,10 @@ class ComprobanteApiTests {
         api.perform(get("/api/comprobantes")).andExpect(status().isUnauthorized());
     }
 
-    @Test void recepcionPuedeCobrarYElMecanicoNoAccede() throws Exception {
-        // Se registra el usuario de recepción que cobró; el mecánico no gestiona facturación.
+    @Test void soloAdministracionCobraYElMecanicoNoAccede() throws Exception {
+        // El cobro registra al administrador de la sesión; el mecánico no gestiona facturación.
         long id=borrador();
-        long usuario=crear("/api/usuarios","{\"email\":\"recepcion@comprobantes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}");
-        token=login("recepcion@comprobantes.test");
-        cobrar(id).andExpect(status().isOk()).andExpect(jsonPath("$.cobro.usuarioId").value(usuario));
+        cobrar(id).andExpect(status().isOk()).andExpect(jsonPath("$.cobro.usuarioId").value(admin.usuarioId()));
         token=admin.bearer();
         crear("/api/usuarios","{\"email\":\"mecanico@comprobantes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"MECANICO\",\"mecanicoId\":"+mecanico+"}");
         token=login("mecanico@comprobantes.test");

@@ -287,30 +287,6 @@ class RepuestoApiTests {
         saldo(id, "3");
     }
 
-    @Test void recepcionConsultaPeroSoloAdminModificaElInventario() throws Exception {
-        // Recepción consulta saldo e historial; el administrador registra los cambios.
-        long id = repuesto();
-        api.perform(post("/api/usuarios").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"recepcion@repuestos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}"))
-                .andExpect(status().isCreated());
-        String respuesta = api.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"recepcion@repuestos.test\",\"password\":\"ClaveDePrueba123!\"}"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String recepcion = "Bearer " + json.readTree(respuesta).get("tokenAcceso").asString();
-        api.perform(get("/api/repuestos")).andExpect(status().isUnauthorized());
-        for (String ruta : new String[]{"/api/repuestos", ruta(id), ruta(id) + "/movimientos", ruta(id) + "/compatibilidades"}) {
-            api.perform(get(ruta).header("Authorization", recepcion)).andExpect(status().isOk());
-        }
-        api.perform(post("/api/repuestos").header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON).content(DATOS)).andExpect(status().isForbidden());
-        api.perform(put(ruta(id)).header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON).content(DATOS)).andExpect(status().isForbidden());
-        api.perform(post(ruta(id) + "/movimientos").header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON)
-                .content(movimiento("ENTRADA", "1"))).andExpect(status().isForbidden());
-        api.perform(patch(ruta(id) + "/estado").header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"activo\":false}")).andExpect(status().isForbidden());
-        api.perform(post(ruta(id) + "/compatibilidades").header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"modeloId\":1}")).andExpect(status().isForbidden());
-    }
-
     @Test void mecanicoConsultaStockCompatibilidadesYMovimientosSinPoderModificarlos() throws Exception {
         // El mecánico puede leer el inventario de su taller, pero no registrar cambios manuales.
         long id = repuesto();

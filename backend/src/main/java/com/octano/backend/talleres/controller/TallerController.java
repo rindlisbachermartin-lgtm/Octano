@@ -16,7 +16,7 @@ import org.springframework.validation.annotation.Validated;
 
 @RestController
 @RequestMapping("/api/talleres")
-@PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION')")
+@PreAuthorize("hasRole('ADMIN')")
 public class TallerController {
     private final TallerService servicio;
     private final AuthService registro;

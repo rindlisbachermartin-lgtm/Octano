@@ -16,7 +16,7 @@ El backend respeta el recorrido de `codigos-qr.vue`, `ModalVincularQr.vue` y `/q
 
 El backend genera identificadores aleatorios `OCT-` + 32 caracteres hexadecimales, dentro del formato de 3 a 40 caracteres admitido por el formulario. Se reemplaza la numeración correlativa de la maqueta para que conocer una etiqueta no permita adivinar el enlace de otro vehículo. Los códigos se normalizan a mayúsculas al consultarlos o asignarlos.
 
-La gestión corresponde a ADMIN, como al administrador del frontend. RECEPCION puede listar, consultar y obtener vistas previas. MECANICO no administra etiquetas. La asignación requiere un vehículo activo del mismo taller. Un vehículo inactivo que ya tenía QR conserva su ficha e historial; una transferencia mantiene el QR asociado al vehículo.
+La gestión corresponde exclusivamente a ADMIN, como al administrador del frontend. MECANICO no administra ni consulta etiquetas. La asignación requiere un vehículo activo del mismo taller. Un vehículo inactivo que ya tenía QR conserva su ficha e historial; una transferencia mantiene el QR asociado al vehículo.
 
 La relación tiene una sola fuente: `codigo_qr.vehiculo_id`. Vehículos devuelve `codigoQr` calculado con un JOIN, tanto en la lista como en el detalle. Asignar, reemplazar o desvincular guarda el usuario y la fecha de modificación también en el vehículo. La impresión registra su propio usuario y fecha.
 
@@ -47,7 +47,7 @@ El QR contiene `PUBLIC_FRONTEND_URL/qr/{codigo}`, la misma ruta que usa el front
 
 La pantalla `/codigos-qr` usa la API con una sesión real. Permite buscar, filtrar por estado e impresión y paginar de a 16 etiquetas. La selección corresponde a la página actual y se limpia al cambiar de página o filtros. Para completar una hoja, filtrar por «Sin imprimir» y seleccionar 16 etiquetas. Descargar valida la selección en el backend; no registra una impresión. «Marcar como impresos» solicita una confirmación explícita posterior a la impresión.
 
-El PDF conserva la hoja A4 de 16 stickers y se arma con `qrTemplatePdf.ts`, codificando exclusivamente las `urlPublica` devueltas por el servidor. Las vistas previas también usan esas URLs. ADMIN puede generar, descargar, registrar impresiones, vincular, reemplazar y desvincular. RECEPCION puede consultar la lista y abrir las fichas. Desde Vehículos, administración puede asignar o reemplazar el QR de un vehículo activo; al guardar se recarga el vehículo desde la API.
+El PDF conserva la hoja A4 de 16 stickers y se arma con `qrTemplatePdf.ts`, codificando exclusivamente las `urlPublica` devueltas por el servidor. Las vistas previas también usan esas URLs. ADMIN puede generar, descargar, registrar impresiones, vincular, reemplazar, desvincular y consultar la lista y las fichas. Desde Vehículos, administración puede asignar o reemplazar el QR de un vehículo activo; al guardar se recarga el vehículo desde la API.
 
 `/qr/[code]` consulta la API pública, sin JWT y sin redirección a un ID numérico. Muestra el taller, vehículo y los últimos mantenimientos finalizados. No usa datos locales como respaldo ni inventa intervalos, aceite, filtros o materiales. Distingue códigos disponibles, inutilizados, inexistentes y errores de conexión, con reintento.
 

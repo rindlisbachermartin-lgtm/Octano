@@ -82,4 +82,4 @@ Las entregas se organizan por módulo. Cada rama `feature/<modulo>` contiene el 
 
 El plan para empezar la API está en [docs/inicio-backend.md](docs/inicio-backend.md).
 
-La arquitectura objetivo y las funcionalidades pendientes están detalladas en [docs/arquitectura.md](docs/arquitectura.md).
+La arquitectura objetivo y las funcionalidades pendientes están detalladas en [docs/arquitectura.md](docs/arquitectura.md). La especificación de requisitos vigente está en [docs/srs.md](docs/srs.md).

@@ -16,7 +16,7 @@ El backend vive en `backend/` y utiliza Java 27, Spring Boot 4.1.2 y Spring Web.
 
 El paquete `service` concentrará las reglas de órdenes, turnos, presupuestos, mano de obra, stock y facturación. Las operaciones indivisibles se delimitarán mediante `@Transactional`, por ejemplo para guardar el consumo de repuestos junto con el descuento de stock.
 
-La autenticación utiliza Spring Security y JWT, con los roles `ADMIN`, `RECEPCION` y `MECANICO`. La generación local de QR con ZXing está aislada en integraciones/qr. Las facturas A/B/C del proyecto son simuladas y no se conectan con ARCA.
+La autenticación utiliza Spring Security y JWT, con los roles `ADMIN` y `MECANICO`. La generación local de QR con ZXing está aislada en integraciones/qr. Las facturas A/B/C del proyecto son simuladas y no se conectan con ARCA.
 
 ## Persistencia
 

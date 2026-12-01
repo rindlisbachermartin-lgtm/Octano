@@ -17,7 +17,7 @@ public class RepuestoController {
     private final RepuestoService servicio;
     public RepuestoController(RepuestoService servicio) { this.servicio = servicio; }
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION', 'MECANICO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MECANICO')")
     public Pagina listar(@RequestParam(defaultValue = "") @Size(max = 250) String q,
             @RequestParam(defaultValue = "true") Boolean activo, @RequestParam(required = false) Boolean stockBajo,
             @RequestParam(required = false) @Positive Long marcaId,
@@ -28,7 +28,7 @@ public class RepuestoController {
         return servicio.listar(q, activo, stockBajo, marcaId, modeloId, versionId, vehiculoId, pagina, tamano);
     }
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION', 'MECANICO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MECANICO')")
     public Respuesta obtener(@PathVariable long id) { return servicio.obtener(id); }
     @PostMapping
     public ResponseEntity<Respuesta> crear(@Valid @RequestBody Solicitud solicitud) {
@@ -40,7 +40,7 @@ public class RepuestoController {
     @PatchMapping("/{id}/estado")
     public Respuesta estado(@PathVariable long id, @Valid @RequestBody Estado solicitud) { return servicio.estado(id, solicitud.activo()); }
     @GetMapping("/{id}/compatibilidades")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION', 'MECANICO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MECANICO')")
     public List<Compatibilidad> compatibilidades(@PathVariable long id) { return servicio.compatibilidades(id); }
     @PostMapping("/{id}/compatibilidades")
     public ResponseEntity<Compatibilidad> agregar(@PathVariable long id, @Valid @RequestBody CompatibilidadSolicitud solicitud) {

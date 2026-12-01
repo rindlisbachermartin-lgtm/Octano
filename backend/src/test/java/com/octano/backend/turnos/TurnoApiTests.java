@@ -63,14 +63,6 @@ class TurnoApiTests {
         api.perform(patch("/api/turnos/{id}/estado", id).header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"estado\":\"" + estado + "\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value(estado));
     }
-    private String recepcion() throws Exception {
-        crear("/api/usuarios", "{\"email\":\"recepcion@turnos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}");
-        String respuesta = api.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"recepcion@turnos.test\",\"password\":\"ClaveDePrueba123!\"}"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return "Bearer " + json.readTree(respuesta).get("tokenAcceso").asString();
-    }
-
     @Test void creaConsultaYConfirmaUnTurnoConAuditoria() throws Exception {
         // El turno comienza programado y registra al usuario que lo creó y confirmó.
         String respuesta = api.perform(post("/api/turnos").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
@@ -168,18 +160,19 @@ class TurnoApiTests {
                 .andExpect(jsonPath("$.superposicionAutorizada").value(true));
     }
 
-    @Test void recepcionPuedeAgendarPeroNoAutorizarSuperposiciones() throws Exception {
-        // El permiso se verifica en el backend aunque alguien envíe el indicador manualmente.
-        crear("/api/turnos", datos(vehiculo, "09:00", "10:00", false));
-        String token = recepcion();
+    @Test void elMecanicoNoAccedeALaAgenda() throws Exception {
+        // Solo ADMIN gestiona turnos; el mecánico no puede listarlos ni crearlos.
+        long mecanico = crear("/api/mecanicos", """
+                {"nombre":"Juan","apellido":"Perez","telefono":"02392 456789","fechaInicio":"2020-01-01"}
+                """);
+        crear("/api/usuarios", "{\"email\":\"mecanico@turnos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"MECANICO\",\"mecanicoId\":" + mecanico + "}");
+        String respuesta = api.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"mecanico@turnos.test\",\"password\":\"ClaveDePrueba123!\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String token = "Bearer " + json.readTree(respuesta).get("tokenAcceso").asString();
+        api.perform(get("/api/turnos").header("Authorization", token)).andExpect(status().isForbidden());
         api.perform(post("/api/turnos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content(datos(segundoVehiculo, "09:30", "10:30", false))).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.puedeConfirmar").value(false));
-        api.perform(post("/api/turnos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content(datos(segundoVehiculo, "09:30", "10:30", true))).andExpect(status().isForbidden());
-        api.perform(post("/api/turnos").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content(datos(segundoVehiculo, "10:00", "11:00", false))).andExpect(status().isCreated());
-        api.perform(get("/api/turnos").header("Authorization", token)).andExpect(status().isOk());
+                .content(datos(vehiculo, "10:00", "11:00", false))).andExpect(status().isForbidden());
         api.perform(get("/api/turnos")).andExpect(status().isUnauthorized());
     }
 

@@ -210,15 +210,19 @@ class QrApiTests {
         asignar(ajeno,vehiculo).andExpect(status().isNotFound());
     }
 
-    @Test void soloAdminGestionaLosQrYRecepcionPuedeConsultarlos() throws Exception {
-        // RECEPCION puede leer; generar, asignar e imprimir requiere ADMIN.
+    @Test void soloAdministracionAccedeALosQr() throws Exception {
+        // Generar, asignar, imprimir y consultar etiquetas requiere ADMIN.
         String codigo=lote().getFirst();
-        crear("/api/usuarios","{\"email\":\"recepcion@qr.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}");
+        long mecanico=crear("/api/mecanicos","{\"nombre\":\"Juan\",\"apellido\":\"Perez\",\"telefono\":\"02392 456789\",\"fechaInicio\":\"2020-01-01\"}");
+        api.perform(post("/api/usuarios").header("Authorization",admin.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"mecanico@qr.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"MECANICO\",\"mecanicoId\":"+mecanico+"}"))
+                .andExpect(status().isCreated());
         var login=leer(api.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"recepcion@qr.test\",\"password\":\"ClaveDePrueba123!\"}")).andExpect(status().isOk()));
+                .content("{\"email\":\"mecanico@qr.test\",\"password\":\"ClaveDePrueba123!\"}")).andExpect(status().isOk()));
         token="Bearer "+login.get("tokenAcceso").asString();
-        consultar(codigo).andExpect(status().isOk());
+        consultar(codigo).andExpect(status().isForbidden());
         enviar("/api/codigos-qr/lotes","").andExpect(status().isForbidden()); asignar(codigo,vehiculo).andExpect(status().isForbidden());
+        api.perform(get("/api/codigos-qr").header("Authorization",token)).andExpect(status().isForbidden());
         api.perform(get("/api/codigos-qr")).andExpect(status().isUnauthorized());
     }
 

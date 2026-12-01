@@ -87,23 +87,26 @@ class AuthApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isNotFound());
     }
 
-    @Test void recepcionYMecanicoNoPuedenAdministrarUsuarios() throws Exception {
+    @Test void soloHayRolesAdministradorYMecanico() throws Exception {
         api.perform(get("/api/usuarios/roles").header("Authorization",cuenta.bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
-        // Recepción puede consultar el taller, pero solo ADMIN administra cuentas.
-        crearUsuario("recepcion@prueba.test","RECEPCION",null);
-        String recepcion=login("recepcion@prueba.test");
-        api.perform(get("/api/talleres").header("Authorization",recepcion)).andExpect(status().isOk());
-        api.perform(get("/api/usuarios").header("Authorization",recepcion)).andExpect(status().isForbidden())
-                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
-                .andExpect(jsonPath("$.detail").value("Tu rol no permite esta operación."));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         // Este es solo un dato de prueba para verificar el vínculo del usuario MECANICO.
         long mecanico=jdbc.queryForObject("""
                 INSERT INTO octano.mecanico(taller_id,nombre,apellido,telefono,fecha_inicio)
                 VALUES (?,'Mecánico','Prueba','02392 456789','2020-01-01') RETURNING id
                 """,Long.class,cuenta.tallerId());
         crearUsuario("mecanico@prueba.test","MECANICO",mecanico);
-        api.perform(get("/api/usuarios").header("Authorization",login("mecanico@prueba.test"))).andExpect(status().isForbidden());
+        api.perform(get("/api/usuarios").header("Authorization",login("mecanico@prueba.test"))).andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.detail").value("Tu rol no permite esta operación."));
+    }
+
+    @Test void elPersonalNoSeEliminaSoloSeDesactiva() throws Exception {
+        // La baja es lógica: no existen endpoints DELETE para usuarios ni mecánicos.
+        api.perform(delete("/api/usuarios/{id}",cuenta.usuarioId()).header("Authorization",cuenta.bearer()))
+                .andExpect(status().isMethodNotAllowed());
+        api.perform(delete("/api/mecanicos/{id}",1).header("Authorization",cuenta.bearer()))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test void protegeAlDuenoYLaBajaDeOtroAdministradorRevocaSuAcceso() throws Exception {
@@ -115,12 +118,37 @@ class AuthApiTests {
         long otroId=jdbc.queryForObject("SELECT id FROM octano.usuario WHERE email = ?",Long.class,"otroadmin@prueba.test");
         api.perform(patch("/api/usuarios/{id}/estado",cuenta.usuarioId()).header("Authorization",otro)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("El dueño del taller no se puede dar de baja."));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Solo el dueño del taller puede dar de baja al personal."));
         api.perform(get("/api/auth/me").header("Authorization",cuenta.bearer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.dueno").value(true));
         api.perform(patch("/api/usuarios/{id}/estado",otroId).header("Authorization",cuenta.bearer())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isOk());
         api.perform(get("/api/auth/me").header("Authorization",otro)).andExpect(status().isUnauthorized());
+    }
+
+    @Test void unAdministradorNoDuenoNoPuedeDarDeBajaAlPersonal() throws Exception {
+        // Solo el dueño da de baja; un ADMIN no dueño tampoco puede desactivarse a sí mismo.
+        long otroAdminId=crearUsuario("admin2@prueba.test","ADMIN",null);
+        String otroAdmin=login("admin2@prueba.test");
+        long mecanico=jdbc.queryForObject("""
+                INSERT INTO octano.mecanico(taller_id,nombre,apellido,telefono,fecha_inicio)
+                VALUES (?,'Mecánico','Baja','02392 456789','2020-01-01') RETURNING id
+                """,Long.class,cuenta.tallerId());
+        long usuarioMecanico=crearUsuario("mecanico-baja@prueba.test","MECANICO",mecanico);
+        for(long id:new long[]{otroAdminId,cuenta.usuarioId(),usuarioMecanico}) {
+            api.perform(patch("/api/usuarios/{id}/estado",id).header("Authorization",otroAdmin)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.detail").value("Solo el dueño del taller puede dar de baja al personal."));
+        }
+        api.perform(patch("/api/mecanicos/{id}/estado",mecanico).header("Authorization",otroAdmin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Solo el dueño del taller puede dar de baja al personal."));
+        // El dueño sí puede dar de baja al administrador.
+        api.perform(patch("/api/usuarios/{id}/estado",otroAdminId).header("Authorization",cuenta.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isOk());
     }
 
     @Test void cambiarLaPasswordInvalidaLasSesionesAnteriores() throws Exception {

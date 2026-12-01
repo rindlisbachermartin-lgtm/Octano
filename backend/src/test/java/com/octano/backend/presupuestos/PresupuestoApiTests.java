@@ -212,15 +212,15 @@ class PresupuestoApiTests {
                 .content(datos("[{\"repuestoId\":" + repuestoAjeno + ",\"cantidad\":1}]"))).andExpect(status().isNotFound());
     }
 
-    @Test void recepcionPuedeGestionarPresupuestosYQuedaRegistrada() throws Exception {
-        // Recepción registra la aceptación del cliente y queda identificada como autora.
+    @Test void unAdministradorPuedeGestionarPresupuestosYQuedaRegistrado() throws Exception {
+        // Un segundo administrador registra la aceptación del cliente y queda identificado.
         long id = crear("/api/presupuestos", datos(items()));
-        crear("/api/usuarios", "{\"email\":\"recepcion@presupuestos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}");
+        crear("/api/usuarios", "{\"email\":\"editor@presupuestos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"ADMIN\"}");
         String respuesta = api.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"recepcion@presupuestos.test\",\"password\":\"ClaveDePrueba123!\"}"))
+                .content("{\"email\":\"editor@presupuestos.test\",\"password\":\"ClaveDePrueba123!\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String token = "Bearer " + json.readTree(respuesta).get("tokenAcceso").asString();
-        long usuario = jdbc.queryForObject("SELECT id FROM octano.usuario WHERE email = 'recepcion@presupuestos.test'", Long.class);
+        long usuario = jdbc.queryForObject("SELECT id FROM octano.usuario WHERE email = 'editor@presupuestos.test'", Long.class);
         api.perform(get("/api/presupuestos")).andExpect(status().isUnauthorized());
         api.perform(put("/api/presupuestos/{id}", id).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                 .content(datos("[]"))).andExpect(status().isOk()).andExpect(jsonPath("$.usuarioModificacionId").value(usuario));

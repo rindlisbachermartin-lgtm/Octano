@@ -1,5 +1,5 @@
 import { clearNavigationMemory } from '~/utils/navigationCache'
-export type UserRole = 'DUENO' | 'ADMIN' | 'RECEPCION' | 'MECANICO'
+export type UserRole = 'DUENO' | 'ADMIN' | 'MECANICO'
 
 export interface AuthUser {
   id: number

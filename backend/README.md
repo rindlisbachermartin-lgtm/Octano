@@ -91,8 +91,8 @@ Dirección local: `http://127.0.0.1:8080`. El servidor escucha solo en esta comp
 | --- | --- | --- |
 | GET | `/api/condiciones-iva` | Consultar el catálogo ordenado por nombre. |
 | GET | `/api/condiciones-iva/{id}` | Consultar una condición. |
-| GET | `/api/talleres` | Consultar el taller del usuario conectado (ADMIN o RECEPCION). |
-| GET | `/api/talleres/{id}` | Consultar únicamente el taller propio (ADMIN o RECEPCION). |
+| GET | `/api/talleres` | Consultar el taller del usuario conectado (ADMIN). |
+| GET | `/api/talleres/{id}` | Consultar únicamente el taller propio (ADMIN). |
 | POST | `/api/talleres` | Crear taller y administrador juntos; devuelve 201, sesión y Location. |
 | PUT | `/api/talleres/{id}` | Actualizar el taller propio (ADMIN). |
 | POST | `/api/auth/registro` | Ruta compatible para la misma alta conjunta de taller y administrador. |
@@ -102,19 +102,19 @@ Dirección local: `http://127.0.0.1:8080`. El servidor escucha solo en esta comp
 | PUT | `/api/auth/password` | Cambiar la contraseña y recibir un nuevo token. |
 | GET | `/api/usuarios` | Listar las cuentas del taller propio (ADMIN). |
 | GET | `/api/usuarios/{id}` | Consultar una cuenta del taller propio (ADMIN). |
-| GET | `/api/usuarios/roles` | Consultar ADMIN, RECEPCION y MECANICO (ADMIN). |
+| GET | `/api/usuarios/roles` | Consultar ADMIN y MECANICO (ADMIN). |
 | POST | `/api/usuarios` | Crear una cuenta en el taller propio (ADMIN). |
-| PATCH | `/api/usuarios/{id}/estado` | Activar o desactivar una cuenta propia (ADMIN). |
-| GET | `/api/mecanicos` | Listar mecánicos propios, ordenados por apellido y nombre (ADMIN o RECEPCION). Filtro opcional `?activo=true` o `false`. |
-| GET | `/api/mecanicos/{id}` | Consultar un mecánico propio (ADMIN o RECEPCION). |
+| PATCH | `/api/usuarios/{id}/estado` | Activar una cuenta propia; desactivarla solo puede hacerlo el dueño. |
+| GET | `/api/mecanicos` | Listar mecánicos propios, ordenados por apellido y nombre (ADMIN). Filtro opcional `?activo=true` o `false`. |
+| GET | `/api/mecanicos/{id}` | Consultar un mecánico propio (ADMIN). |
 | POST | `/api/mecanicos` | Crear un mecánico activo en el taller de la sesión (ADMIN). |
 | PUT | `/api/mecanicos/{id}` | Editar sus datos (ADMIN). |
-| PATCH | `/api/mecanicos/{id}/estado` | Activar o desactivar un mecánico propio (ADMIN). |
-| GET | `/api/clientes` | Listar y buscar clientes propios, con paginación y filtro de estado (ADMIN o RECEPCION). |
-| GET | `/api/clientes/{id}` | Consultar un cliente propio (ADMIN o RECEPCION). |
-| POST | `/api/clientes` | Crear un cliente activo (ADMIN o RECEPCION). |
-| PUT | `/api/clientes/{id}` | Editar un cliente propio (ADMIN o RECEPCION). |
-| PATCH | `/api/clientes/{id}/estado` | Activar o desactivar un cliente propio (ADMIN o RECEPCION). |
+| PATCH | `/api/mecanicos/{id}/estado` | Activar un mecánico propio; desactivarlo solo puede hacerlo el dueño. |
+| GET | `/api/clientes` | Listar y buscar clientes propios, con paginación y filtro de estado (ADMIN). |
+| GET | `/api/clientes/{id}` | Consultar un cliente propio (ADMIN). |
+| POST | `/api/clientes` | Crear un cliente activo (ADMIN). |
+| PUT | `/api/clientes/{id}` | Editar un cliente propio (ADMIN). |
+| PATCH | `/api/clientes/{id}/estado` | Activar o desactivar un cliente propio (ADMIN). |
 
 Datos ficticios de taller para PUT o para el campo `taller` del registro; elegir `condicionIvaId` desde el catálogo:
 
@@ -160,8 +160,10 @@ Enviar solamente el objeto de taller recibe 400 indicando que faltan `taller`, `
 - Login: `{"email":"tu-correo","password":"tu-clave"}`. El token dura 30 minutos; no se usan cookies ni sesiones HTTP.
 - Cambio de clave: PUT /api/auth/password con `{"actual":"clave-actual","nueva":"nueva-clave"}`. Requiere Bearer, revoca tokens anteriores y devuelve un token nuevo.
 - Logout: POST /api/auth/logout revoca todos los tokens del usuario, incluidos los de otros dispositivos.
-- Alta por un administrador: `{"email":"otro-correo","password":"clave-segura","rol":"RECEPCION","mecanicoId":null}`. ADMIN y RECEPCION no se vinculan a un mecánico. MECANICO requiere el ID de un mecánico activo de ese mismo taller.
+- Alta por un administrador: `{"email":"otro-correo","password":"clave-segura","rol":"ADMIN"}`. ADMIN no se vincula a un mecánico. MECANICO requiere el ID de un mecánico activo de ese mismo taller.
+- Solo el dueño puede dar de baja cuentas y mecánicos. Un ADMIN no dueño no puede desactivarse a sí mismo ni a otro administrador o mecánico.
 - No se puede desactivar al último administrador activo. Los cambios de estado se serializan por taller para mantener esa regla con peticiones simultáneas.
+- El personal no se elimina: usuarios y mecánicos solo se activan o desactivan, conservando su historial de auditoría.
 - Las consultas y las bajas de usuarios se filtran siempre por el taller de la sesión. El cliente no elige el taller de una cuenta.
 - Los hashes nunca se incluyen en las respuestas. Firma y vencimiento se validan con Spring Security. Una baja o cambio de contraseña invalida inmediatamente los tokens anteriores.
 
@@ -247,7 +249,7 @@ Las pruebas de Mecánicos verifican persistencia, filtros, datos inválidos, per
 
 ## Clientes
 
-En Bruno, iniciar sesión como ADMIN o RECEPCION y abrir **06 - Clientes → Crear cliente**. La respuesta guarda `clienteId` para consultar, editar y cambiar el estado. El DNI de ejemplo es único dentro del taller: repetir el alta devuelve 409; editar ese registro o elegir otro documento. La baja no libera el documento ni borra los datos; puede reactivarse el mismo cliente.
+En Bruno, iniciar sesión como ADMIN y abrir **06 - Clientes → Crear cliente**. La respuesta guarda `clienteId` para consultar, editar y cambiar el estado. El DNI de ejemplo es único dentro del taller: repetir el alta devuelve 409; editar ese registro o elegir otro documento. La baja no libera el documento ni borra los datos; puede reactivarse el mismo cliente.
 
 Campos obligatorios: `nombre` (nombre o razón social), `documento`, `telefono` y `condicionIvaId`. El documento admite DNI de 7 u 8 dígitos o CUIT/CUIL de 11 con dígito verificador válido; se quitan puntos, espacios y guiones, preservando ceros iniciales. `email`, `calle` y `altura` son opcionales. El email se guarda en minúsculas y la altura debe ser entera y no negativa.
 
@@ -277,7 +279,7 @@ El catálogo de marcas, modelos y versiones es común a los talleres; no contien
 | PATCH | `/api/vehiculos/{id}/titular` | Cambiar titular: `{"clienteId":...}`. |
 | GET | `/api/vehiculos/{id}/titularidad` | Consultar el historial propio, ordenado desde el alta. |
 
-La gestión de vehículos requiere ADMIN o RECEPCION. El cuerpo de alta/edición contiene `clienteId`, `modeloId`, `versionId` (opcional), `patente`, `anio` y `kilometraje`. La marca se obtiene del modelo; no se guarda otra marca que pudiera contradecirlo. La versión debe corresponder al modelo. El cliente se busca dentro del taller de la sesión y debe estar activo para recibir un vehículo nuevo o transferido. Puede corregirse un vehículo existente conservando su titular inactivo.
+La gestión de vehículos requiere ADMIN. El cuerpo de alta/edición contiene `clienteId`, `modeloId`, `versionId` (opcional), `patente`, `anio` y `kilometraje`. La marca se obtiene del modelo; no se guarda otra marca que pudiera contradecirlo. La versión debe corresponder al modelo. El cliente se busca dentro del taller de la sesión y debe estar activo para recibir un vehículo nuevo o transferido. Puede corregirse un vehículo existente conservando su titular inactivo.
 
 Las respuestas de alta, edición, consulta, listado, transferencia y estado conservan los IDs y también incluyen marcaId, marca, modelo, version (nombre o null) y clienteNombre. No es necesario resolver los nombres desde el frontend.
 
@@ -292,7 +294,7 @@ Las pruebas cubren catálogo y sus relaciones, altas, ediciones, búsqueda, pagi
 
 ## Repuestos y Stock
 
-ADMIN gestiona repuestos, compatibilidades y movimientos manuales. ADMIN, RECEPCION y MECANICO consultan los datos, saldos, compatibilidades e historial de su taller. Solo ADMIN crea, edita, activa/desactiva repuestos, cambia compatibilidades o registra movimientos manuales. El taller y el usuario se toman de la sesión.
+ADMIN gestiona repuestos, compatibilidades y movimientos manuales. ADMIN y MECANICO consultan los datos, saldos, compatibilidades e historial de su taller. Solo ADMIN crea, edita, activa/desactiva repuestos, cambia compatibilidades o registra movimientos manuales. El taller y el usuario se toman de la sesión.
 
 | Método | Ruta | Operación |
 | --- | --- | --- |
@@ -329,7 +331,7 @@ Las pruebas cubren precios y redondeo, cantidades decimales, filtros, compatibil
 
 ## Turnos y disponibilidad
 
-ADMIN y RECEPCION pueden agendar, consultar, confirmar, reprogramar y cancelar turnos de su taller. Solo ADMIN puede autorizar superposiciones. Se respeta el flujo del frontend existente: no se exige seleccionar un mecánico o puesto; el administrador confirma manualmente que puede atender otro vehículo. No se presupone una capacidad fija del taller.
+ADMIN puede agendar, consultar, confirmar, reprogramar y cancelar turnos de su taller. Solo ADMIN puede autorizar superposiciones. Se respeta el flujo del frontend existente: no se exige seleccionar un mecánico o puesto; el administrador confirma manualmente que puede atender otro vehículo. No se presupone una capacidad fija del taller.
 
 | Método | Ruta | Operación |
 | --- | --- | --- |
@@ -342,11 +344,11 @@ ADMIN y RECEPCION pueden agendar, consultar, confirmar, reprogramar y cancelar t
 
 El cuerpo de alta/edición contiene clienteId, vehiculoId, fecha (AAAA-MM-DD), horaInicio y horaFin (HH:mm), motivoVisita y confirmarSuperposicion (opcional, false por defecto). El cliente y el vehículo deben estar activos, pertenecer al mismo taller de la sesión y ser titular/vehículo correspondientes. Inicio y fin pertenecen al mismo día, fin debe superar inicio y ambos se ingresan sin segundos. El inicio debe ser futuro en America/Argentina/Buenos_Aires. Dos turnos consecutivos, por ejemplo 09:00–10:00 y 10:00–11:00, no se superponen.
 
-Si hay superposición, se devuelve **409** con codigo SUPERPOSICION_TURNO, requiereConfirmacion, puedeConfirmar y la lista de conflictos (id, vehiculoId, horaInicio, horaFin). El frontend debe mostrar su aviso y, después de la aceptación de ADMIN, reenviar el cuerpo con confirmarSuperposicion:true. RECEPCION puede ver el aviso, pero enviar ese indicador devuelve 403. Nunca se reintenta automáticamente con autorización. La consulta de disponibilidad es informativa; el guardado vuelve a verificar dentro de una transacción con bloqueo por taller, incluyendo peticiones simultáneas.
+Si hay superposición, se devuelve **409** con codigo SUPERPOSICION_TURNO, requiereConfirmacion, puedeConfirmar y la lista de conflictos (id, vehiculoId, horaInicio, horaFin). El frontend debe mostrar su aviso y, después de la aceptación de ADMIN, reenviar el cuerpo con confirmarSuperposicion:true. Enviar ese indicador con otro rol devuelve 403. Nunca se reintenta automáticamente con autorización. La consulta de disponibilidad es informativa; el guardado vuelve a verificar dentro de una transacción con bloqueo por taller, incluyendo peticiones simultáneas.
 
 Los turnos autorizados guardan superposicionAutorizada, autorizadaPor y autorizadaFecha. Si se reprograman, se verifica otra vez el nuevo horario y se registra la autorización correspondiente a ese horario. Todas las altas, ediciones y cambios de estado guardan fechaModif y usuarioModificacionId. Las respuestas de alta, edición, consulta, listado y estado incluyen clienteNombre, patente, marca, modelo, version, anio y kilometraje; el último puede ser null. Los avisos de superposición también incluyen clienteNombre, patente, marca y modelo. El nombre corresponde al cliente del turno, conservando esa relación aunque luego se transfiera el vehículo. Aunque ADMIN autorice superposiciones, el mismo vehículo no puede tener dos turnos PROGRAMADO/CONFIRMADO/EN_TALLER el mismo día.
 
-Cancelar conserva el turno y libera el horario. NO_ASISTIO solo se admite después del fin estimado. Los turnos CANCELADO y NO_ASISTIO no se editan ni se reactivan: se crea uno nuevo si corresponde. Confirmar un turno no registra el ingreso al taller. Para registrar el ingreso, enviar PATCH /api/turnos/{id}/estado con {"estado":"EN_TALLER"}. Se admite desde PROGRAMADO o CONFIRMADO y requiere una acción explícita de ADMIN o RECEPCION, también para un ingreso anticipado como contempla el frontend. EN_TALLER no se reprograma ni se cambia a cancelado o ausente mediante las operaciones de reserva. FechaModif y usuarioModificacionId registran quién y cuándo lo ingresó. La creación y sincronización de órdenes ya están integradas. La ausencia se registra explícitamente; todavía no hay un proceso automático que marque NO_ASISTIO. La vinculación con presupuestos ya está disponible mediante presupuestoId opcional.
+Cancelar conserva el turno y libera el horario. NO_ASISTIO solo se admite después del fin estimado. Los turnos CANCELADO y NO_ASISTIO no se editan ni se reactivan: se crea uno nuevo si corresponde. Confirmar un turno no registra el ingreso al taller. Para registrar el ingreso, enviar PATCH /api/turnos/{id}/estado con {"estado":"EN_TALLER"}. Se admite desde PROGRAMADO o CONFIRMADO y requiere una acción explícita de ADMIN, también para un ingreso anticipado como contempla el frontend. EN_TALLER no se reprograma ni se cambia a cancelado o ausente mediante las operaciones de reserva. FechaModif y usuarioModificacionId registran quién y cuándo lo ingresó. La creación y sincronización de órdenes ya están integradas. La ausencia se registra explícitamente; todavía no hay un proceso automático que marque NO_ASISTIO. La vinculación con presupuestos ya está disponible mediante presupuestoId opcional.
 
 GET /api/turnos acepta desde y hasta (ambos incluidos), clienteId, vehiculoId, estado, pagina desde 0 y tamano entre 1 y 100. Se ordena por fecha, hora de inicio e ID. Devuelve contenido, pagina, tamano, totalElementos y totalPaginas. Sin filtros incluye el historial de turnos cancelados y ausentes. La disponibilidad informa superposiciones de turnos PROGRAMADO/CONFIRMADO/EN_TALLER; no administra horarios de apertura, feriados ni recursos físicos. Si se envía vehiculoId, valida que exista en el taller y esté activo, y busca sus turnos activos durante todo el día, aunque no coincidan con la franja. Devuelve vehiculoConTurno y turnosDelVehiculo además de conflictos. Si ya existe uno para ese vehículo, disponible=false y requiereConfirmacion=false: ese bloqueo no se puede autorizar como una superposición entre vehículos diferentes. Al editar, excluirTurnoId lo excluye de ambas comprobaciones. Sin vehiculoId se conserva la consulta general por horario.
 
@@ -357,7 +359,7 @@ Las pruebas verifican agenda, reprogramación, estados, datos inválidos, aislam
 
 ## Presupuestos
 
-ADMIN y RECEPCION gestionan los presupuestos de su taller. Las altas requieren clienteId y vehiculoId correspondientes al mismo titular, ambos activos, descripcion del trabajo, manoObra, tiposTrabajo y una lista items (puede estar vacía para presupuestar solo mano de obra). Los tipos son SERVICE, DISTRIBUCION y OTRO; puede seleccionarse más de uno. La fecha de emisión se toma del día actual en Argentina.
+ADMIN gestiona los presupuestos de su taller. Las altas requieren clienteId y vehiculoId correspondientes al mismo titular, ambos activos, descripcion del trabajo, manoObra, tiposTrabajo y una lista items (puede estar vacía para presupuestar solo mano de obra). Los tipos son SERVICE, DISTRIBUCION y OTRO; puede seleccionarse más de uno. La fecha de emisión se toma del día actual en Argentina.
 
 | Método | Ruta | Operación |
 | --- | --- | --- |
@@ -393,7 +395,7 @@ El resumen incluye además manoObra, porcentajeIva, totalRepuestos, subtotal, mo
 
 Si un repuesto de un presupuesto pendiente se archiva después de su emisión, no se puede guardar la edición mientras ese renglón siga presente: hay que quitarlo o reemplazarlo por un repuesto activo. No se permite agregar repuestos archivados. El formulario avisa qué repuestos están archivados. Esta edición no consume stock ni reactiva el repuesto.
 
-En Bruno: iniciar sesión como ADMIN o RECEPCION y abrir **12 - Presupuestos**. Elegir cliente, vehículo y repuesto activos con las colecciones existentes; Crear presupuesto guarda presupuestoId. Editar antes de aceptar o agendar. Para aceptar o rechazar, usar la operación correspondiente sobre un pendiente. Agendar presupuesto reutiliza sus IDs y guarda turnoId; fechaTurno se inicializa para mañana si falta. También hay un ejemplo de presupuesto solo de mano de obra, que no necesita repuestoId.
+En Bruno: iniciar sesión como ADMIN y abrir **12 - Presupuestos**. Elegir cliente, vehículo y repuesto activos con las colecciones existentes; Crear presupuesto guarda presupuestoId. Editar antes de aceptar o agendar. Para aceptar o rechazar, usar la operación correspondiente sobre un pendiente. Agendar presupuesto reutiliza sus IDs y guarda turnoId; fechaTurno se inicializa para mañana si falta. También hay un ejemplo de presupuesto solo de mano de obra, que no necesita repuestoId.
 
 Las pruebas cubren cálculos y redondeos, renglones manuales, precios históricos, totales enviados por el cliente, validaciones, estados, auditoría, ausencia de consumo de stock, aislamiento por taller y vinculación/cancelación de turnos. Órdenes ya está integrado; comprobantes y envío real por WhatsApp siguen en sus entregas posteriores.
 

@@ -66,7 +66,7 @@ Patente normalizada en mayúsculas y sin separadores. Se mantiene marca/modelo c
 
 `id_usuario PK`, `nombre`, `email UQ`, `password_hash`, `rol`, `telefono?`, `activo`.
 
-Roles iniciales: `DUENO`, `MECANICO`. En las órdenes se referencia al mecánico por su ID, en lugar de guardar su nombre como vínculo. Las credenciales se gestionan en el backend futuro.
+Roles: `ADMIN` y `MECANICO`. El dueño del taller se marca con `dueno` sobre una cuenta `ADMIN`. En las órdenes se referencia al mecánico por su ID, en lugar de guardar su nombre como vínculo.
 
 ### 4. PUESTO
 
