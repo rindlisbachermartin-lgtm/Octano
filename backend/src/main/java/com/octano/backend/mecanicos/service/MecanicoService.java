@@ -1,6 +1,7 @@
 package com.octano.backend.mecanicos.service;
 
 import com.octano.backend.autenticacion.security.SesionActual;
+import com.octano.backend.compartido.exception.PermisoDenegadoException;
 import com.octano.backend.compartido.exception.RecursoNoEncontradoException;
 import com.octano.backend.compartido.validation.CuitValidator;
 import com.octano.backend.mecanicos.dto.MecanicoRespuesta;
@@ -75,6 +76,9 @@ public class MecanicoService {
         // Así, crear o reactivar una cuenta no se cruza con la baja del mecánico.
         talleres.findLockedById(sesion.tallerId()).orElseThrow();
         Mecanico mecanico = buscar(id, true);
+        if (!activo && !sesion.usuario().getDueno()) {
+            throw new PermisoDenegadoException("Solo el dueño del taller puede dar de baja al personal.");
+        }
         mecanico.setActivo(activo);
         if (!activo) {
             usuarios.desactivarPorMecanico(id, sesion.tallerId());

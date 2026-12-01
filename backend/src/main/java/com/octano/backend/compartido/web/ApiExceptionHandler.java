@@ -1,6 +1,7 @@
 package com.octano.backend.compartido.web;
 
 import com.octano.backend.compartido.exception.DatosInvalidosException;
+import com.octano.backend.compartido.exception.PermisoDenegadoException;
 import com.octano.backend.compartido.exception.RecursoNoEncontradoException;
 
 import org.postgresql.util.PSQLException;
@@ -46,6 +47,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DatosInvalidosException.class)
     ProblemDetail datosInvalidos(DatosInvalidosException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(PermisoDenegadoException.class)
+    ProblemDetail permisoDenegado(PermisoDenegadoException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

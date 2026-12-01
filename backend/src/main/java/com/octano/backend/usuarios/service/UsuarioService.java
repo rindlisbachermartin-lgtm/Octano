@@ -3,6 +3,7 @@ package com.octano.backend.usuarios.service;
 import com.octano.backend.autenticacion.security.SesionActual;
 import com.octano.backend.autenticacion.service.AuthService;
 import com.octano.backend.compartido.exception.DatosInvalidosException;
+import com.octano.backend.compartido.exception.PermisoDenegadoException;
 import com.octano.backend.compartido.exception.RecursoNoEncontradoException;
 import com.octano.backend.mecanicos.entity.Mecanico;
 import com.octano.backend.mecanicos.repository.MecanicoRepository;
@@ -96,12 +97,17 @@ public class UsuarioService {
         talleres.findLockedById(taller).orElseThrow();
         Usuario usuario=usuarios.findByIdAndTallerId(id,taller)
             .orElseThrow(()->new RecursoNoEncontradoException("No existe el usuario solicitado."));
-        if (!activo && usuario.getDueno()) {
-            throw new DatosInvalidosException("El dueño del taller no se puede dar de baja.");
-        }
-        if(usuario.getActivo() && !activo && usuario.getTipoUsuarioId()==Rol.ADMIN.id()
-                && usuarios.countByTallerIdAndTipoUsuarioIdAndActivoTrue(taller,Rol.ADMIN.id())<=1) {
-            throw new DatosInvalidosException("El taller debe conservar al menos un administrador activo.");
+        if (!activo) {
+            if (!sesion.usuario().getDueno()) {
+                throw new PermisoDenegadoException("Solo el dueño del taller puede dar de baja al personal.");
+            }
+            if (usuario.getDueno()) {
+                throw new DatosInvalidosException("El dueño del taller no se puede dar de baja.");
+            }
+            if(usuario.getActivo() && usuario.getTipoUsuarioId()==Rol.ADMIN.id()
+                    && usuarios.countByTallerIdAndTipoUsuarioIdAndActivoTrue(taller,Rol.ADMIN.id())<=1) {
+                throw new DatosInvalidosException("El taller debe conservar al menos un administrador activo.");
+            }
         }
         if(activo && usuario.getMecanicoId()!=null) {
             mecanicos.findLockedByIdAndTallerId(usuario.getMecanicoId(),taller).filter(Mecanico::getActivo)

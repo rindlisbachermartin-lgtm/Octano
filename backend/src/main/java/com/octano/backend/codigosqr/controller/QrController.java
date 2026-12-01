@@ -16,7 +16,7 @@ public class QrController {
     private final QrService servicio;
     public QrController(QrService servicio) { this.servicio=servicio; }
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','RECEPCION')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Pagina listar(@RequestParam(defaultValue="") @Size(max=250) String q,
             @RequestParam(defaultValue="DISPONIBLE") Estado estado,@RequestParam(required=false) Boolean impreso,
             @RequestParam(required=false) @Positive Long vehiculoId,@RequestParam(defaultValue="0") @Min(0) int pagina,
@@ -24,7 +24,7 @@ public class QrController {
         return servicio.listar(q,estado,impreso,vehiculoId,pagina,tamano);
     }
     @GetMapping("/{codigo}")
-    @PreAuthorize("hasAnyRole('ADMIN','RECEPCION')")
+    @PreAuthorize("hasRole('ADMIN')")
     public Codigo obtener(@PathVariable String codigo) { return servicio.obtener(codigo); }
     @PostMapping("/lotes")
     public ResponseEntity<List<Codigo>> generar() { return ResponseEntity.status(HttpStatus.CREATED).body(servicio.generarLote()); }
@@ -37,7 +37,7 @@ public class QrController {
     @PostMapping("/plantillas")
     public List<Codigo> plantilla(@Valid @RequestBody Impresion s) { return servicio.plantilla(s.codigos()); }
     @GetMapping(value="/{codigo}/imagen",produces=MediaType.IMAGE_PNG_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN','RECEPCION')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<byte[]> imagen(@PathVariable String codigo,@RequestParam(defaultValue="280") @Min(200) @Max(1024) int tamano) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_PNG).body(servicio.imagen(codigo,tamano));
     }

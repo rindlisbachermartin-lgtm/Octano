@@ -2,7 +2,7 @@
 
 Módulo de consulta Controller → Service → Repository → PostgreSQL/JDBC. No usa ORM, tablas de totales ni dependencias nuevas. No modifica datos: no corresponde guardar un último editor para consultar un reporte. Las operaciones originales conservan su propia auditoría.
 
-Solo ADMIN puede consultar. Todas las consultas toman el taller de la sesión JWT, nunca de un parámetro del navegador. RECEPCION y MECANICO reciben 403; sin sesión se devuelve 401.
+Solo ADMIN puede consultar. Todas las consultas toman el taller de la sesión JWT, nunca de un parámetro del navegador. MECANICO recibe 403; sin sesión se devuelve 401.
 
 ## Endpoints
 

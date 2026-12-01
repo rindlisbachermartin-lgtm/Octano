@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/turnos")
-@PreAuthorize("hasAnyRole('ADMIN', 'RECEPCION')")
+@PreAuthorize("hasRole('ADMIN')")
 public class TurnoController {
     private final TurnoService servicio;
     public TurnoController(TurnoService servicio) { this.servicio = servicio; }

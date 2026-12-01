@@ -81,8 +81,8 @@ test('sin ingresos el comparativo muestra cero por ciento en ambos conceptos', a
   expect(w.findAll('.comparison-row small').map(item => item.text())).toEqual(['0%', '0%'])
 })
 
-test('recepción accede a la operación sin solicitar reportes financieros', async () => {
-  auth.user.value.rol = 'RECEPCION'
+test('sin permiso de administración no solicita reportes financieros', async () => {
+  auth.user.value.rol = 'MECANICO'
   const w = montar()
   await flushPromises()
   expect(w.findAll('.metric-value').map(item => item.text())).toEqual(['17', '11', '9', '7'])

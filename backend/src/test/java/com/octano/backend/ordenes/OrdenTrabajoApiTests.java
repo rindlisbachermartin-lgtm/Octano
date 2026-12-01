@@ -544,7 +544,7 @@ class OrdenTrabajoApiTests {
     }
 
     @Test void elMecanicoPuedeAumentarSuCantidadPeroNoDevolverMateriales() throws Exception {
-        // Se conservan los permisos: el mecánico agrega consumo; una devolución requiere administración o recepción.
+        // Se conservan los permisos: el mecánico agrega consumo; una devolución requiere administración.
         long id=orden("OTRO");
         agregar(id,"["+item(repuesto,"1")+"]").andExpect(status().isOk());
         long item=leer(consultar(id)).get("items").get(0).get("id").asLong();

@@ -54,7 +54,6 @@ const gruposCampos = [
 ] as const
 const gruposVisibles = computed(() => {
   if (!enEdicion.value) return gruposCampos
-  if (enEdicion.value.rol === 'RECEPCION') return gruposCampos.slice(2, 3)
   return gruposCampos.slice(0, 3)
 })
 const cargando = ref(false)
@@ -63,7 +62,8 @@ const errorLista = ref('')
 const errorAlta = ref('')
 const mensaje = ref('')
 const nombres = computed(() => new Map(mecanicos.value.map(m => [m.id, `${m.nombre} ${m.apellido}`])))
-const roles = { DUENO: 'Dueño del taller', ADMIN: 'Administrador', MECANICO: 'Mecánico', RECEPCION: 'Recepción' }
+const roles = { DUENO: 'Dueño del taller', ADMIN: 'Administrador', MECANICO: 'Mecánico' }
+const esDueno = computed(() => auth.user.value?.rol === 'DUENO')
 const filtrados = computed(() => usuarios.value.filter(u => matches(debouncedSearch.value, u.email, roles[u.rol], nombreCompleto(u))))
 
 function nombreCompleto(usuario: CuentaPersonal) {
@@ -119,8 +119,8 @@ function editar(usuario: CuentaPersonal) {
 }
 
 function puedeDarBaja(usuario: CuentaPersonal) {
-  if (usuario.dueno || usuario.rol === 'DUENO') return false
-  if (usuario.rol === 'ADMIN') return usuario.dueno === false && usuario.activo
+  if (!esDueno.value || usuario.dueno || usuario.rol === 'DUENO') return false
+  if (usuario.rol === 'ADMIN') return usuario.activo
   return usuario.rol === 'MECANICO'
     && (usuario.activo || mecanicos.value.some(m => m.id === usuario.mecanicoId && m.activo))
 }
@@ -233,7 +233,7 @@ async function guardar() {
     if (editado) {
       const cuenta = await apiRequest<CuentaPersonal>(`/api/usuarios/${editado.id}`, {
         method: 'PUT', headers,
-        body: { email: credenciales.email, datosPersonales: editado.rol === 'RECEPCION' ? null : datosPersonales },
+        body: { email: credenciales.email, datosPersonales },
       })
       if (cuenta.id === auth.user.value?.id) auth.user.value = cuenta
     } else if (tipo === 'ADMIN') {

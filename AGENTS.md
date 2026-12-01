@@ -34,7 +34,7 @@ Recorrido obligatorio: `Controller → Service → Repository → PostgreSQL`.
 - Usar DTOs de respuesta y el manejo común de errores con `ProblemDetail`.
 - Calcular importes en el servidor con `BigDecimal` y el criterio de redondeo del módulo. Conservar precios históricos.
 - Aislar lecturas y escrituras por el taller de la sesión. No confiar en un `tallerId`, rol o mecánico enviado por el cliente para autorizar una operación.
-- Respetar los permisos de `ADMIN`, `RECEPCION`, `MECANICO` y la representación de dueño existente. Un mecánico solo accede a sus órdenes asignadas.
+- Respetar los permisos de `ADMIN`, `MECANICO` y la representación de dueño existente. Un mecánico solo accede a sus órdenes asignadas.
 - Confirmar juntos los cambios relacionados: consumo y stock, cierre y kilometraje, estados de turno y orden. Mantener las restricciones y bloqueos que evitan operaciones duplicadas o saldos inconsistentes.
 - Agregar migraciones nuevas y consecutivas en `backend/src/main/resources/db/migration/`. No modificar migraciones ya aplicadas ni crear tablas manualmente fuera de Flyway.
 

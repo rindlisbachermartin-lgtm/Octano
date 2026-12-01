@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/cobros")
-@PreAuthorize("hasAnyRole('ADMIN','RECEPCION')")
+@PreAuthorize("hasRole('ADMIN')")
 public class CobroController {
     private final ComprobanteService servicio;
     public CobroController(ComprobanteService servicio) { this.servicio=servicio; }

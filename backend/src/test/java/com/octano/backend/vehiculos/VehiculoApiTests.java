@@ -191,21 +191,21 @@ class VehiculoApiTests {
                 .andExpect(jsonPath("$.detail").value("Ya existe un vehículo con esa patente en tu taller."));
     }
 
-    @Test void recepcionGestionaVehiculosYConsultaElCatalogoSinModificarlo() throws Exception {
-        // Sin sesión no hay acceso; Recepción consulta el catálogo y registra vehículos.
+    @Test void unSegundoAdministradorGestionaVehiculosYQuedaRegistradoComoAutor() throws Exception {
+        // Sin sesión no hay acceso; el catálogo compartido es de solo lectura.
         api.perform(get("/api/vehiculos")).andExpect(status().isUnauthorized());
         api.perform(get("/api/catalogo/marcas")).andExpect(status().isUnauthorized());
         api.perform(post("/api/usuarios").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"recepcion@vehiculos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}"))
+                .content("{\"email\":\"editor@vehiculos.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"ADMIN\"}"))
                 .andExpect(status().isCreated());
-        String recepcion = login("recepcion@vehiculos.test");
-        api.perform(get("/api/catalogo/marcas").header("Authorization", recepcion)).andExpect(status().isOk());
-        api.perform(post("/api/catalogo/marcas").header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON)
+        String editor = login("editor@vehiculos.test");
+        api.perform(get("/api/catalogo/marcas").header("Authorization", editor)).andExpect(status().isOk());
+        api.perform(post("/api/catalogo/marcas").header("Authorization", editor).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"nombre\":\"No permitida\"}")).andExpect(status().isMethodNotAllowed());
-        api.perform(post("/api/vehiculos").header("Authorization", recepcion).contentType(MediaType.APPLICATION_JSON)
+        api.perform(post("/api/vehiculos").header("Authorization", editor).contentType(MediaType.APPLICATION_JSON)
                 .content(datos("abc123"))).andExpect(status().isCreated());
-        long recepcionId = jdbc.queryForObject("SELECT id FROM octano.usuario WHERE email = 'recepcion@vehiculos.test'", Long.class);
-        assertEquals(recepcionId, jdbc.queryForObject("SELECT usuario_modificacion_id FROM octano.vehiculo WHERE taller_id = ?", Long.class, admin.tallerId()).longValue());
+        long editorId = jdbc.queryForObject("SELECT id FROM octano.usuario WHERE email = 'editor@vehiculos.test'", Long.class);
+        assertEquals(editorId, jdbc.queryForObject("SELECT usuario_modificacion_id FROM octano.vehiculo WHERE taller_id = ?", Long.class, admin.tallerId()).longValue());
     }
 
     @Test void buscaComoElFrontendPorClienteMarcaModeloYPatente() throws Exception {

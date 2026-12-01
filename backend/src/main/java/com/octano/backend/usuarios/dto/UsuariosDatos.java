@@ -33,7 +33,7 @@ public final class UsuariosDatos {
     }
     public record Edicion(@NotBlank @Email @Size(max = 254) String email, @Valid DatosPersonales datosPersonales) { }
     public record Estado(@NotNull Boolean activo) { }
-    public enum TipoCuenta { DUENO, ADMIN, MECANICO, RECEPCION }
+    public enum TipoCuenta { DUENO, ADMIN, MECANICO }
 
     public record Respuesta(Long id, String email, TipoCuenta rol, Long tallerId, Long mecanicoId, boolean activo,
                             DatosPersonales datosPersonales, boolean dueno) {

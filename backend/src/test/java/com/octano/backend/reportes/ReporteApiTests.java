@@ -250,14 +250,11 @@ class ReporteApiTests {
         for(String limite:List.of("0","101","texto")) api.perform(get("/api/reportes/repuestos").header("Authorization",token).param("limite",limite)).andExpect(status().isBadRequest());
     }
     @Test void soloAdministracionConsultaReportes() throws Exception {
-        // Los datos económicos no quedan accesibles para recepción ni para mecánicos.
-        crear("/api/usuarios","{\"email\":\"recepcion@reportes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"RECEPCION\"}");
+        // Los datos económicos no quedan accesibles para el mecánico.
         crear("/api/usuarios","{\"email\":\"mecanico@reportes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"MECANICO\",\"mecanicoId\":"+mecanico+"}");
-        for(String email:List.of("recepcion@reportes.test","mecanico@reportes.test")) {
-            var login=leer(enviar("/api/auth/login","{\"email\":\""+email+"\",\"password\":\"ClaveDePrueba123!\"}").andExpect(status().isOk()));
-            token="Bearer "+login.get("tokenAcceso").asString();
-            for(String tipo:List.of("resumen","ingresos","trabajos","repuestos")) reporte(tipo).andExpect(status().isForbidden());
-        }
+        var login=leer(enviar("/api/auth/login","{\"email\":\"mecanico@reportes.test\",\"password\":\"ClaveDePrueba123!\"}").andExpect(status().isOk()));
+        token="Bearer "+login.get("tokenAcceso").asString();
+        for(String tipo:List.of("resumen","ingresos","trabajos","repuestos")) reporte(tipo).andExpect(status().isForbidden());
         for(String tipo:List.of("resumen","ingresos","trabajos","repuestos")) api.perform(get("/api/reportes/"+tipo)).andExpect(status().isUnauthorized());
     }
 }

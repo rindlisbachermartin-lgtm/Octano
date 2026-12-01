@@ -1,6 +1,6 @@
 # Comprobantes y cobros internos
 
-El módulo `comprobantes` reúne Controller → Service → Repository con JDBC, sin ORM. V15 crea `comprobante`, `detalle_comprobante` y `cobro`; V22 permite varios cobros por comprobante y V23 agrega los datos de la factura simulada. La edición, emisión y cobranza se resuelven dentro de transacciones. ADMIN y RECEPCION operan exclusivamente en su taller; MECANICO no accede a facturación.
+El módulo `comprobantes` reúne Controller → Service → Repository con JDBC, sin ORM. V15 crea `comprobante`, `detalle_comprobante` y `cobro`; V22 permite varios cobros por comprobante y V23 agrega los datos de la factura simulada. La edición, emisión y cobranza se resuelven dentro de transacciones. ADMIN opera exclusivamente en su taller; MECANICO no accede a facturación.
 
 Los borradores comienzan como comprobantes internos tipo X. Al emitir, se asigna tipo A, B o C según las condiciones de IVA del taller y del receptor, un número interno y el CAE **simulado fijo `74000000000000`**. `esFiscal=false` siempre: el documento no tiene autorización de ARCA ni validez fiscal. El medio de pago registra lo recibido por el taller; no inicia transferencias ni cargos a tarjetas.
 
@@ -55,7 +55,7 @@ Cada cobro guarda su importe, fecha/hora del servidor, medio de pago, observacio
 
 En «Sin emitir → Armar manualmente», el formulario consulta el detalle autenticado de la OT y precarga sus repuestos e insumos con las cantidades y precios unitarios históricos. Se conservan los renglones personalizados y los que ya no aparecen en las sugerencias compatibles. La carga no crea un comprobante: el usuario puede editarlo antes de guardar; el servidor confirma los importes al guardar. Una consulta fallida bloquea el guardado y las respuestas de órdenes anteriores se descartan. Editar un borrador existente conserva los renglones guardados en ese comprobante, sin recopiarlos desde la OT.
 
-Todos requieren `Authorization: Bearer <token>` de ADMIN o RECEPCION.
+Todos requieren `Authorization: Bearer <token>` de ADMIN.
 
 | Método | Ruta | Operación |
 | --- | --- | --- |
@@ -142,6 +142,6 @@ La revisión compara los campos impresos de la factura A 0003-00000133 con la pe
 
 Los campos internos de aislamiento por taller, relaciones, estado y auditoría no sobran por no aparecer impresos. Los importes derivados y las copias de emisor/receptor conservan la integridad e historial de la operación. No se eliminaron columnas a partir de una única plantilla.
 
-`usuarioModificacionId` y `fechaModif` se guardan al crear, editar, emitir y cobrar. El usuario proviene de la sesión autenticada; no se confía en un ID enviado desde el frontend. `creadoPor`, `emitidoPor` y `cobro.usuarioId` conservan la autoría de cada etapa. Una lectura o una edición rechazada no cambia la auditoría. La prueba `registraAlUltimoUsuarioQueModificoElComprobante` comprueba estas reglas entre administración y recepción, incluyendo el valor persistido en PostgreSQL.
+`usuarioModificacionId` y `fechaModif` se guardan al crear, editar, emitir y cobrar. El usuario proviene de la sesión autenticada; no se confía en un ID enviado desde el frontend. `creadoPor`, `emitidoPor` y `cobro.usuarioId` conservan la autoría de cada etapa. Una lectura o una edición rechazada no cambia la auditoría. La prueba `registraAlUltimoUsuarioQueModificoElComprobante` comprueba estas reglas entre dos administradores, incluyendo el valor persistido en PostgreSQL.
 
 Los borradores se muestran y exportan con título y marca de agua BORRADOR en todas las páginas del PDF. Si el taller no tiene condición de IVA, el formulario permite seleccionarla explícitamente para el comprobante, sin modificar el perfil del taller. La emisión, incluida la realizada al cobrar, actualiza `fecha` al día de emisión en Argentina.

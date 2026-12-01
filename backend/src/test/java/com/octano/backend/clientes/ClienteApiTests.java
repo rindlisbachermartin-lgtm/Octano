@@ -52,13 +52,6 @@ class ClienteApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":" + activo + "}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(activo));
     }
-    private String cuentaRecepcion() throws Exception {
-        api.perform(post("/api/usuarios").header("Authorization", admin.bearer())
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"email":"recepcion@clientes.test","password":"ClaveDePrueba123!","rol":"RECEPCION"}
-                        """)).andExpect(status().isCreated());
-        return login("recepcion@clientes.test");
-    }
     private String login(String email) throws Exception {
         String respuesta = api.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"ClaveDePrueba123!\"}"))
@@ -184,26 +177,15 @@ class ClienteApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isNotFound());
     }
 
-    @Test void recepcionPuedeGestionarClientesYQuedaRegistradaComoAutor() throws Exception {
-        // Recepción puede atender clientes; registramos su usuario como autor del cambio.
-        String recepcion = cuentaRecepcion();
+    @Test void elMecanicoNoPuedeGestionarClientes() throws Exception {
         api.perform(get("/api/clientes")).andExpect(status().isUnauthorized());
-        String respuesta = api.perform(post("/api/clientes").header("Authorization", recepcion)
-                .contentType(MediaType.APPLICATION_JSON).content(datos("Juan", "12345678")))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        long id = json.readTree(respuesta).get("id").asLong();
-        long recepcionId = jdbc.queryForObject("SELECT id FROM octano.usuario WHERE email = 'recepcion@clientes.test'", Long.class);
-        api.perform(get("/api/clientes/{id}", id).header("Authorization", recepcion)).andExpect(status().isOk());
-        api.perform(put("/api/clientes/{id}", id).header("Authorization", recepcion)
-                .contentType(MediaType.APPLICATION_JSON).content(datos("Editado", "12345678")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.usuarioModificacionId").value(recepcionId));
-        api.perform(patch("/api/clientes/{id}/estado", id).header("Authorization", recepcion)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"activo\":false}")).andExpect(status().isOk());
-        // Un usuario MECANICO no puede acceder a la gestión de clientes.
         long mecanicoId = jdbc.queryForObject("INSERT INTO octano.mecanico(taller_id,nombre,apellido,telefono,fecha_inicio) VALUES (?, 'Juan', 'Perez', '02392 456789', '2020-01-01') RETURNING id", Long.class, admin.tallerId());
         api.perform(post("/api/usuarios").header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"mecanico@clientes.test\",\"password\":\"ClaveDePrueba123!\",\"rol\":\"MECANICO\",\"mecanicoId\":" + mecanicoId + "}"))
                 .andExpect(status().isCreated());
-        api.perform(get("/api/clientes").header("Authorization", login("mecanico@clientes.test"))).andExpect(status().isForbidden());
+        String mecanico = login("mecanico@clientes.test");
+        api.perform(get("/api/clientes").header("Authorization", mecanico)).andExpect(status().isForbidden());
+        api.perform(post("/api/clientes").header("Authorization", mecanico)
+                .contentType(MediaType.APPLICATION_JSON).content(datos("Juan", "12345678"))).andExpect(status().isForbidden());
     }
 }
