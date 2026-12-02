@@ -241,7 +241,7 @@ html.dark :is(.search-box, .target-search-box, .client-search-box, .part-search-
   box-shadow: none !important;
   background: transparent !important;
 }
-.page-content:has(> .form-page) > :not(.form-page) { display: none !important; }
+.page-content:has(> .form-page) > :not(.form-page, dialog) { display: none !important; }
 .app-shell .page-content:has(> .form-page) { padding-top: 16px; padding-bottom: 16px; }
 .app-shell .page-content:has(> .budget-content) { padding-top: 12px; padding-bottom: 12px; }
 .form-page.panel {
